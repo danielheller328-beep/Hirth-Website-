@@ -89,7 +89,7 @@ def build_script() -> str:
 
 
 def main() -> None:
-    shell = (SRC / "page.html").read_text(encoding="utf-8")
+    shell = (SRC / "page.template").read_text(encoding="utf-8")
     css = (SRC / "page.css").read_text(encoding="utf-8")
 
     logo = data_uri(ASSETS / "white.png")
@@ -105,7 +105,13 @@ def main() -> None:
         if token in body:
             sys.exit("placeholder never filled: %s" % token)
 
-    (ROOT / "artifact.html").write_text(body, encoding="utf-8")
+    # Every HTML file in this repository is served from the public domain, this
+    # one included — so the artifact fragment is gated too. It used to be left
+    # open on the reasoning that a published artifact is private to the account
+    # it came from, which is true and beside the point: the copy that matters is
+    # the one sitting at /flyers/artifact.html, reachable by anyone.
+    gate = (SUITE / "gate.template").read_text(encoding="utf-8")
+    (ROOT / "artifact.html").write_text(gate + "\n" + body, encoding="utf-8")
 
     # the standalone page needs the document furniture the artifact host adds,
     # and its <title> belongs in the head rather than repeated in the body
@@ -121,19 +127,15 @@ def main() -> None:
         + ("<title>%s</title>\n" % title.group(1) if title else "")
         + "</head>\n<body>\n" + body_only + "\n</body>\n</html>\n"
     )
-    # The sign-in goes on the pages that are served from the public site. The
-    # artifact is already private to the account it was published from, so a
-    # second passcode there would be a lock on the inside of an open door.
-    gate = (SUITE / "gate.html").read_text(encoding="utf-8")
     standalone = standalone.replace("<body>\n", "<body>\n" + gate + "\n", 1)
     if gate not in standalone:
         sys.exit("the gate was never injected into the standalone page")
     (ROOT / "index.html").write_text(standalone, encoding="utf-8")
 
     # the launcher, from its own source, with the same gate
-    suite = (SUITE / "page.html").read_text(encoding="utf-8")
+    suite = (SUITE / "page.template").read_text(encoding="utf-8")
     if "<!--GATE-->" not in suite:
-        sys.exit("suite/page.html has no <!--GATE--> placeholder")
+        sys.exit("suite/page.template has no <!--GATE--> placeholder")
     (SUITE / "index.html").write_text(suite.replace("<!--GATE-->", gate), encoding="utf-8")
 
     kb = lambda p: "%.0f KB" % (p.stat().st_size / 1024)
