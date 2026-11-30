@@ -576,23 +576,47 @@ const L_signal = {
     text(c, S.no, S.w - 18, 300, {
       font: FN(700, 250), fill: 'rgba(255,255,255,.22)', align: 'right', base: 'alphabetic', track: -10
     });
+    /* Everything under the headline is laid against the bottom of the stage,
+       not flowed off the end of it. The figures sit at a fixed height, and the
+       rule and the body copy take what is left between the headline and them —
+       so a four-line headline costs the paragraph some type size instead of
+       pushing it through the footer, and the frame counter cannot drift down
+       onto the figures' captions. */
+    const statsY = P.stats ? B.bottom - 84 : B.bottom + 34;
+    const statsTop = statsY - 26;
+
+    const SUB_LEAD = 38, RULE_GAP = 36, RULE_DROP = 32;
+
     let y = B.y + 180;
     caps(c, P.kicker || 'The Brief', B.x, y, { size: 15, fill: ad.accent, track: 3.6 });
+    /* the counter rides with the kicker, where there is always room for it,
+       rather than below copy whose length it cannot know */
+    caps(c, S.no + ' — ' + S.total, B.x + colW * 5.4, y,
+      { size: 14, fill: ad.muted, track: 3, align: 'right' });
     y += 40;
-    const head = fitRich(c, P.title, { w: colW * 11, h: 400 }, {
+
+    /* What the headline may take: everything down to the figures, less the
+       rule under it and three lines of body copy. Without this the headline
+       simply grows and the paragraph is pushed out through the bottom of the
+       frame — the type gives way first, because a slightly smaller headline
+       is invisible and a paragraph printed under the footer is not. */
+    const headRoom = Math.max(180, statsTop - 26 - y - RULE_GAP - RULE_DROP - SUB_LEAD * 3);
+    const head = fitRich(c, P.title, { w: colW * 11, h: headRoom }, {
       roman: s => FN(700, s), italic: s => FN(500, s, 'italic'),
       max: 100, min: 40, leading: .99, maxLines: 5, track: -1.6
     });
     y = drawRich(c, head, B.x, y, { fill: ad.ink, emFill: ad.accent });
-    y += 36;
+    y += RULE_GAP;
     rule(c, B.x, y, B.w, ad.ink, 3);
-    y += 32;
-    para(c, P.sub, B.x + colW * 6, y, colW * 6, { font: FN(400, 25), fill: ad.body, leading: 38 });
-    caps(c, S.no + ' — ' + S.total, B.x, y + 8, { size: 14, fill: ad.muted, track: 3 });
+    y += RULE_DROP;
+    para(c, P.sub, B.x + colW * 6, y, colW * 6, {
+      font: FN(400, 25), fill: ad.body, leading: SUB_LEAD,
+      maxH: Math.max(SUB_LEAD, statsTop - 26 - y)
+    });
     /* the figures take the left half only — the deck already owns columns 7–12,
        and two figures set large read better here than three set small */
     if (P.stats) {
-      const half = colW * 5.4, sy = B.bottom - 84, cw = half / 2;
+      const half = colW * 5.4, sy = statsY, cw = half / 2;
       rule(c, B.x, sy - 26, half, ad.rule, 1);
       P.stats.slice(0, 2).forEach((st, i) => {
         const sx = B.x + cw * i;
@@ -1134,24 +1158,50 @@ function sequenceSlide(c, ad, P, S) {
 function marginSlide(c, ad, P, S) {
   const B = stage(c, ad, S, { label: 'The Note' });
   const colW = Math.round(B.w * .58), noteX = B.x + colW + 46, noteW = B.w - colW - 46;
-  let y = B.y + 8;
-  const head = fitBlock(c, P.pointsTitle || P.sub, { w: colW, h: 150 }, {
+
+  /* Both columns used to start at the top of the stage and stop wherever the
+     copy ran out, which on a short note left the bottom half of the frame
+     empty under a rule drawn the full height — the composition read as a page
+     that had failed to fill rather than one that was set. Both are measured
+     first: the reading column is centred in the space, and the notes are
+     spread down it on an even rhythm. Nothing moves when the copy is long
+     enough to fill the column on its own. */
+  const headBlk = fitBlock(c, P.pointsTitle || P.sub, { w: colW, h: 150 }, {
     weight: 600, family: SERIF, max: 46, min: 28, leading: 1.16, maxLines: 3
   });
-  drawBlock(c, head, B.x, y, { fill: ad.ink });
-  y += head.height + 26;
+  const PULL = { font: FN(400, 25), fill: ad.body, leading: 38, maxLines: 8 };
+  const leftH = headBlk.height + 26 + 26 + paraHeight(c, P.pull, colW, PULL);
+  const leftY = B.y + 8 + Math.max(0, Math.min((B.h - 16 - leftH) / 2, B.h * 0.17));
+
+  let y = leftY;
+  drawBlock(c, headBlk, B.x, y, { fill: ad.ink });
+  y += headBlk.height + 26;
   rule(c, B.x, y, colW, ad.rule, 1.5);
   y += 26;
-  para(c, P.pull, B.x, y, colW, { font: FN(400, 25), fill: ad.body, leading: 38, maxLines: 8 });
+  para(c, P.pull, B.x, y, colW, PULL);
 
   line(c, hair(noteX - 24), B.y, hair(noteX - 24), B.bottom, ad.ruleSoft, 1);
-  let ny = B.y + 8;
-  P.points.slice(0, 4).forEach((r, i) => {
+
+  const notes = P.points.slice(0, 4);
+  const TTL = { font: FN(600, 20), fill: ad.ink, leading: 28, maxLines: 3 };
+  const BOD = { font: FN(400, 19), fill: ad.muted, leading: 27, maxLines: 3 };
+  const noteH = notes.map(r =>
+    22 + paraHeight(c, r[0], noteW, TTL) + 4 + paraHeight(c, r[1], noteW, BOD));
+  const notesH = noteH.reduce((a, h) => a + h, 0);
+  /* the gap between notes: 26 at least, more when there is room, and never so
+     much that they drift apart */
+  const gap = notes.length > 1
+    ? Math.max(26, Math.min(76, (B.h - 16 - notesH) / (notes.length - 1)))
+    : 26;
+  const spread = notesH + gap * (notes.length - 1);
+  let ny = B.y + 8 + Math.max(0, (B.h - 16 - spread) / 2);
+
+  notes.forEach((r, i) => {
     caps(c, String(i + 1).padStart(2, '0'), noteX, ny, { size: 11, fill: ad.accent, track: 2.6 });
     ny += 22;
-    ny = para(c, r[0], noteX, ny, noteW, { font: FN(600, 20), fill: ad.ink, leading: 28, maxLines: 3 });
-    ny = para(c, r[1], noteX, ny + 4, noteW, { font: FN(400, 19), fill: ad.muted, leading: 27, maxLines: 3 });
-    ny += 26;
+    ny = para(c, r[0], noteX, ny, noteW, TTL);
+    ny = para(c, r[1], noteX, ny + 4, noteW, BOD);
+    ny += gap;
   });
 }
 

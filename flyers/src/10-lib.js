@@ -143,11 +143,27 @@ function breakLines(c, str, maxW, f, track, opts) {
   };
 
   const n = words.length;
+
+  /* Where the sentences end. Balanced line widths are not enough on their own:
+     a two-sentence headline broken purely on width puts the opening words of
+     the second sentence at the end of the line that finishes the first —
+     "in Los Angeles. That is / the whole list." — which is the thing that
+     reads as machine-set. Breaking at the full stop is what a person does.
+     Trailing quotes, brackets and the * that marks the italic run are ignored
+     when looking for the stop. */
+  const ENDS = /[.?!][)\]"'’”*]*$/;
+  const endsSentence = words.map(w => ENDS.test(w));
+  const nSentenceEnds = endsSentence.reduce((a, b, k) => a + (b && k < n - 1 ? 1 : 0), 0);
+
   const INF = 1e18;
   const cost = new Array(n + 1).fill(INF);
   const back = new Array(n + 1).fill(0);
   cost[n] = 0;
   const lastLineFree = opts.lastLineFree !== false;
+  /* only worth steering by sentence when there is a stop to steer to, and when
+     the caller has not asked for plain balancing (body copy, where stops are
+     frequent and breaking on every one would look like a list) */
+  const bySentence = opts.sentenceAware !== false && nSentenceEnds > 0 && nSentenceEnds <= 3;
 
   for (let i = n - 1; i >= 0; i--) {
     for (let j = i; j < n; j++) {
@@ -161,6 +177,27 @@ function breakLines(c, str, maxW, f, track, opts) {
         /* a last line holding one short word is the orphan we're avoiding */
         bad = (j === i && n > 2) ? 4e5 : 0;
       } else bad = slack * slack;
+
+      if (bySentence && w <= maxW) {
+        if (endsSentence[j] && !isLast) {
+          /* landing on a full stop: the break a person would pick, so the
+             width it leaves behind matters much less */
+          bad *= 0.3;
+        } else {
+          /* ran past a stop — how much of the new sentence is stranded here */
+          let b = -1;
+          for (let k = i; k < j; k++) if (endsSentence[k]) b = k;
+          if (b >= 0) {
+            const stranded = j - b;               /* words of the next sentence */
+            if (stranded <= 2) bad += 3.0e5;
+            else if (stranded <= 4) bad += 8e4;
+          }
+        }
+      }
+
+      /* a lone short word on any line, not just the last, reads as a mistake */
+      if (!isLast && j === i && n > 2 && w < maxW * 0.45) bad += 2.2e5;
+
       const tot = bad + cost[j + 1];
       if (tot < cost[i]) { cost[i] = tot; back[i] = j + 1; }
     }
@@ -175,24 +212,62 @@ function breakLines(c, str, maxW, f, track, opts) {
   return out;
 }
 
-/* fit a display string into a box: returns {size, lines, leading, height} */
+/* How many lines strand the opening words of a new sentence at their end —
+   "in Los Angeles. That is" — which no one sets on purpose. */
+function strandedOpeners(lines) {
+  const ENDS = /[.?!][)\]"'’”*]*$/;
+  let bad = 0;
+  for (let i = 0; i < lines.length - 1; i++) {
+    const w = lines[i].trim().split(/\s+/);
+    for (let k = 0; k < w.length - 1; k++) {
+      if (ENDS.test(w[k]) && (w.length - 1 - k) <= 3) { bad++; break; }
+    }
+  }
+  return bad;
+}
+
+/* fit a display string into a box: returns {size, lines, leading, height}
+
+   The largest size that fits is not always the one to set. A headline of two
+   sentences often has one break at the top size that leaves "That is" hanging
+   off the end of a line, and a clean break two or three steps down. Dropping a
+   few points is invisible; the hanging clause is the first thing you see. So
+   the first fitting size is kept, and the search carries on a little way below
+   it for one that breaks at the full stop — taking that instead when the size
+   it costs is small. */
 function fitBlock(c, str, box, o) {
   o = o || {};
   const weight = o.weight || 600, fam = o.family || SERIF, style = o.style || '';
   const track = o.track || 0, lead = o.leading || 1.05;
   const maxLines = o.maxLines || 6;
-  let size = o.max || 140;
+  const max = o.max || 140;
   const min = o.min || 30;
-  while (size > min) {
+  /* how much size a clean break is worth; 0 turns the preference off */
+  const give = o.cleanBreakGive === undefined ? 0.16 : o.cleanBreakGive;
+
+  const attempt = (size) => {
     const f = font(weight, size, fam, style);
     const lines = breakLines(c, str, box.w, f, track, o);
-    if (lines.length <= maxLines && lines.length * size * lead <= box.h) {
-      let over = false;
-      for (const l of lines) if (measure(c, l, f, track) > box.w + 0.5) over = true;
-      if (!over) return { size, lines, leading: size * lead, height: lines.length * size * lead, font: f };
+    if (lines.length > maxLines || lines.length * size * lead > box.h) return null;
+    for (const l of lines) if (measure(c, l, f, track) > box.w + 0.5) return null;
+    return { size, lines, leading: size * lead, height: lines.length * size * lead, font: f };
+  };
+
+  let first = null, floor = min;
+  for (let size = max; size > min; size -= 2) {
+    const r = attempt(size);
+    if (!r) continue;
+    if (!first) {
+      first = r;
+      if (strandedOpeners(r.lines) === 0) return r;   /* already clean */
+      floor = Math.max(min, Math.round(first.size * (1 - give)));
+      continue;
     }
-    size -= 2;
+    if (size < floor) break;
+    if (strandedOpeners(r.lines) === 0) return r;     /* clean, and close enough in size */
   }
+  if (first) return first;
+
   const f = font(weight, min, fam, style);
   const lines = breakLines(c, str, box.w, f, track, o);
   return { size: min, lines, leading: min * lead, height: lines.length * min * lead, font: f };
@@ -215,20 +290,59 @@ function drawBlock(c, blk, x, y, o) {
 /* body copy: wrap at a fixed size and paint on a rhythm */
 function para(c, str, x, y, maxW, o) {
   o = o || {};
-  const f = o.font || FN(400, 30);
-  const lines = breakLines(c, str, maxW, f, o.track || 0);
-  const lead = o.leading || 44;
+  let f = o.font || FN(400, 30);
+  let lead = o.leading || 44;
+  const track = o.track || 0;
+  let lines = breakLines(c, str, maxW, f, track);
+
+  /* A ceiling on the block, as a height (o.maxH) or a line count (o.maxLines,
+     which a dozen call sites already pass and which was until now quietly
+     ignored). Without one a paragraph draws as many lines as it needs, and a
+     long headline above it pushes the whole thing out through the bottom of
+     the frame and under the footer. Given one, the type steps down until the
+     block fits, keeping its leading in proportion, so the copy is set smaller
+     rather than lost. */
+  let ceiling = o.maxH > 0 ? o.maxH : 0;
+  if (o.maxLines > 0) {
+    const byLines = o.maxLines * lead;
+    ceiling = ceiling ? Math.min(ceiling, byLines) : byLines;
+  }
+  if (ceiling > 0 && lines.length * lead > ceiling) {
+    const m = String(f).match(/(\d+(?:\.\d+)?)px/);
+    let size = m ? parseFloat(m[1]) : 30;
+    const ratio = lead / size, floor = o.minSize || Math.max(15, size * 0.62);
+    while (lines.length * lead > ceiling && size > floor) {
+      size -= 1;
+      f = String(f).replace(/\d+(?:\.\d+)?px/, size + 'px');
+      lead = size * ratio;
+      lines = breakLines(c, str, maxW, f, track);
+    }
+    /* still over at the floor: stop cleanly rather than print into whatever
+       is underneath */
+    const fits = Math.max(1, Math.floor(ceiling / lead));
+    if (lines.length > fits) lines = lines.slice(0, fits);
+  }
+
   let yy = y;
   lines.forEach(l => {
-    text(c, l, x, yy, { font: f, fill: o.fill || '#fff', align: o.align || 'left', base: 'top', track: o.track || 0, alpha: o.alpha });
+    text(c, l, x, yy, { font: f, fill: o.fill || '#fff', align: o.align || 'left', base: 'top', track: track, alpha: o.alpha });
     yy += lead;
   });
   return yy;
 }
+/* what para() will actually occupy, ceiling and all — the two have to agree
+   or a layout that measures before it draws will leave the wrong gap */
 function paraHeight(c, str, maxW, o) {
   o = o || {};
   const f = o.font || FN(400, 30);
-  return breakLines(c, str, maxW, f, o.track || 0).length * (o.leading || 44);
+  const lead = o.leading || 44;
+  const h = breakLines(c, str, maxW, f, o.track || 0).length * lead;
+  let ceiling = o.maxH > 0 ? o.maxH : 0;
+  if (o.maxLines > 0) {
+    const byLines = o.maxLines * lead;
+    ceiling = ceiling ? Math.min(ceiling, byLines) : byLines;
+  }
+  return ceiling > 0 ? Math.min(h, ceiling) : h;
 }
 
 /* letterspaced micro-caps — the label voice used by every art direction */
@@ -522,6 +636,17 @@ function richBreak(c, toks, maxW, roman, italic, track) {
     for (let k = i; k <= j; k++) w += tw[k];
     return w + spaceW * (j - i);
   };
+  /* Where a break is natural: at a full stop, and where the type turns from
+     roman to italic — which in these headlines is the same place, because the
+     italic run is the second sentence. Breaking anywhere else leaves the turn
+     hanging off the end of a line ("in Los Angeles. That is"), and that is the
+     thing that makes a set look machine-made rather than set by somebody. */
+  const ENDS = /[.?!][)\]"'’”]*$/;
+  const natural = toks.map((t, k) =>
+    ENDS.test(t.w) || (k < n - 1 && !!t.em !== !!toks[k + 1].em));
+  const nNatural = natural.reduce((a, b, k) => a + (b && k < n - 1 ? 1 : 0), 0);
+  const steer = nNatural > 0 && nNatural <= 3;
+
   const INF = 1e18, cost = new Array(n + 1).fill(INF), back = new Array(n + 1).fill(0);
   cost[n] = 0;
   for (let i = n - 1; i >= 0; i--) {
@@ -533,6 +658,22 @@ function richBreak(c, toks, maxW, roman, italic, track) {
       if (w > maxW) bad = 1e12;
       else if (isLast) bad = (j === i && n > 2) ? 4e5 : 0;
       else { const slack = maxW - w; bad = slack * slack; }
+
+      if (steer && w <= maxW) {
+        if (natural[j] && !isLast) {
+          bad *= 0.3;                       /* the break a person would pick */
+        } else {
+          let b = -1;
+          for (let k = i; k < j; k++) if (natural[k]) b = k;
+          if (b >= 0) {
+            const stranded = j - b;
+            if (stranded <= 2) bad += 3.0e5;
+            else if (stranded <= 4) bad += 8e4;
+          }
+        }
+      }
+      if (!isLast && j === i && n > 2 && w < maxW * 0.45) bad += 2.2e5;
+
       const tot = bad + cost[j + 1];
       if (tot < cost[i]) { cost[i] = tot; back[i] = j + 1; }
     }
@@ -555,16 +696,51 @@ function fitRich(c, str, box, o) {
   const italic = o.italic || (s => FS(600, s, 'italic'));
   const lead = o.leading || 1.05, maxLines = o.maxLines || 6, track = o.track || 0;
   const toks = parseRich(str);
-  let size = o.max || 120;
+  const max = o.max || 120;
   const min = o.min || 30;
-  while (size > min) {
-    const lines = richBreak(c, toks, box.w, roman(size), italic(size), track);
-    if (lines.length <= maxLines && lines.length * size * lead <= box.h &&
-      !lines.some(l => l.w > box.w + 0.5)) {
-      return { size, lines, leading: size * lead, height: lines.length * size * lead, roman, italic, track };
+  /* a few points of size is a fair trade for a headline that breaks where the
+     sentence does; 0 turns the trade off */
+  const give = o.cleanBreakGive === undefined ? 0.16 : o.cleanBreakGive;
+
+  /* What makes a set headline look unset: a line ending on the first word or
+     two of the italic turn, and a line carrying one short word on its own.
+     Both are fixed by the same move — a couple of points smaller. */
+  const flaws = (lines) => {
+    const ENDS = /[.?!][)\]"'’”]*$/;
+    let bad = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].toks;
+      if (t.length === 1 && lines.length > 2 && lines[i].w < box.w * 0.5) { bad++; continue; }
+      if (i === lines.length - 1) continue;
+      for (let k = 0; k < t.length - 1; k++) {
+        const natural = ENDS.test(t[k].w) || !!t[k].em !== !!t[k + 1].em;
+        if (natural && (t.length - 1 - k) <= 3) { bad++; break; }
+      }
     }
-    size -= 2;
+    return bad;
+  };
+
+  const attempt = (size) => {
+    const lines = richBreak(c, toks, box.w, roman(size), italic(size), track);
+    if (lines.length > maxLines || lines.length * size * lead > box.h) return null;
+    if (lines.some(l => l.w > box.w + 0.5)) return null;
+    return { size, lines, leading: size * lead, height: lines.length * size * lead, roman, italic, track };
+  };
+
+  let first = null, floor = min;
+  for (let size = max; size > min; size -= 2) {
+    const r = attempt(size);
+    if (!r) continue;
+    if (!first) {
+      first = r;
+      if (flaws(r.lines) === 0) return r;
+      floor = Math.max(min, Math.round(first.size * (1 - give)));
+      continue;
+    }
+    if (size < floor) break;
+    if (flaws(r.lines) === 0) return r;
   }
+  if (first) return first;
   const lines = richBreak(c, toks, box.w, roman(min), italic(min), track);
   return { size: min, lines, leading: min * lead, height: lines.length * min * lead, roman, italic, track };
 }
