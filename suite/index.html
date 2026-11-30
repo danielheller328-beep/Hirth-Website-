@@ -165,7 +165,15 @@ body.locked > *:not(#gate){display:none!important}
 <script>
 (function () {
   var PASS = '7956313a6285b3b55ef43c4413cfc34c0bb7d0e7da9be20fc58a116165f8d5ef';
-  var KEY = 'hg.suite.v1';
+  /* The sign-in is held in sessionStorage, which the browser drops when the
+     tab closes — so it is asked for again next time rather than once, ever.
+     It used to live in localStorage, which is why a browser that had signed in
+     at any point since looked as though the page had no passcode at all.
+     The key is bumped to v2 so every one of those remembered browsers is
+     signed out, and the stale v1 entry is cleared below. */
+  var KEY = 'hg.suite.v2';
+  var OLDKEY = 'hg.suite.v1';
+  try { localStorage.removeItem(OLDKEY); } catch (e) { }
   var gate = document.getElementById('gate');
   var input = document.getElementById('gatecode');
   var err = document.getElementById('gateerr');
@@ -190,18 +198,18 @@ body.locked > *:not(#gate){display:none!important}
     var t = e.target.closest && e.target.closest('[data-signout]');
     if (!t) return;
     e.preventDefault();
-    try { localStorage.removeItem(KEY); } catch (er) { }
+    try { sessionStorage.removeItem(KEY); } catch (er) { }
     location.reload();
   });
 
-  try { if (localStorage.getItem(KEY) === PASS) { open_(); return; } } catch (e) { }
+  try { if (sessionStorage.getItem(KEY) === PASS) { open_(); return; } } catch (e) { }
 
   function tryIt() {
     var v = (input.value || '').trim().toLowerCase();
     if (!v) { input.focus(); return; }
     sha256(v).then(function (h) {
       if (h === PASS) {
-        try { localStorage.setItem(KEY, PASS); } catch (e) { }
+        try { sessionStorage.setItem(KEY, PASS); } catch (e) { }
         open_();
       } else {
         err.textContent = h === null
