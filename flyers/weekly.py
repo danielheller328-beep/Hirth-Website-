@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / "src"
 
 EPOCH = dt.date(2024, 1, 1)          # a Monday — same anchor as the page
-RUN_WEEKS = 2          # a set holds for a fortnight
+RUN_WEEKS = 1          # a set holds for a week
 WEEK_CONTENT_N = 6     # six topics a run: two carousels, four stories
 AD_ORDER = ["atelier", "midnight", "signal", "nocturne", "dossier", "blueprint"]
 AD_NAMES = {"atelier": "Atelier", "midnight": "Midnight", "blueprint": "Blueprint",

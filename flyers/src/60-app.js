@@ -1,19 +1,19 @@
 /* ══════════════════════════════════════════════════════════════════════════
    60-app.js — the run, and the page around it
 
-   The rotation is computed from the date, not stored. Every other Monday the
-   page draws a different set: different topics from the bank, and a different
+   The rotation is computed from the date, not stored. Every Monday the page
+   draws a different set: different topics from the bank, and a different
    art direction assigned to each one. Nobody has to publish anything for that
    to happen — open it after the changeover and it has already changed.
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ── the run ──────────────────────────────────────────────────────────────
-   A set lasts a fortnight. The index is computed from the date rather than
+   A set lasts a week. The index is computed from the date rather than
    stored, so the change happens on its own: the Monday a run begins, every
-   piece on the page is new, and it then holds for fourteen days — long
-   enough to actually publish seven pieces instead of racing the next batch.
+   piece on the page is new, and it then holds for seven days — seven
+   pieces, one a day, and the next set lands the following Monday.
    ─────────────────────────────────────────────────────────────────────── */
-const RUN_WEEKS = 2;
+const RUN_WEEKS = 1;
 const EPOCH = Date.UTC(2024, 0, 1);            /* a Monday */
 function mondayOf(d) {
   const u = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
@@ -46,17 +46,17 @@ const WEEK_N = QS.has('week') && !isNaN(parseInt(QS.get('week'), 10))
   ? parseInt(QS.get('week'), 10) : weekIndex();
 const MAXPOSTS = QS.has('max') ? Math.max(1, parseInt(QS.get('max'), 10) || 1) : Infinity;
 
-/* seven written posts across fourteen days — every other day, which is the
-   cadence that actually gets kept, and it names the real date rather than a
-   weekday that no longer says which of the two weeks it means */
-const LI_OFFSETS = [0, 2, 4, 7, 9, 11, 13];
+/* seven written posts across seven days — one a day, Monday to Sunday. The
+   label carries the date as well as the weekday, so a post read ahead of
+   time cannot be mistaken for one in the current week. */
+const LI_OFFSETS = [0, 1, 2, 3, 4, 5, 6];
 function liDayLabel(i) {
   const d = new Date(runStart(new Date()) + LI_OFFSETS[i] * 864e5);
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 /* ── rotation ─────────────────────────────────────────────────────────────
-   Seven pieces a run, and seven is the whole fortnight: three posts and four
+   Seven pieces a run, and seven is the whole week: three posts and four
    stories. Six topics carry it — two run as carousels, four run as stories,
    and no topic ever runs as both in the same set. Publishing the same
    argument twice, once square and once tall, was the thing that made the set
@@ -80,7 +80,7 @@ function stepFor(len, want) {
 }
 
 const WEEK_CONTENT_N = 6;               /* 2 carousels + 4 stories */
-const WEEK_LI_N = 7;                    /* enough to space across a fortnight */
+const WEEK_LI_N = 7;                    /* one a day, Monday to Sunday */
 
 function pickContent() {
   const step = stepFor(CONTENT.length, WEEK_CONTENT_N);
@@ -958,7 +958,7 @@ function buildFeed() {
   document.getElementById('weekRange').textContent =
     weekLabel() + '  ·  next set ' + nextMondayLabel();
   document.getElementById('liNote').textContent =
-    WEEK.linkedin.length + ' written posts for the fortnight';
+    WEEK.linkedin.length + ' written posts for the week';
 }
 
 /* ── boot ─────────────────────────────────────────────────────────────── */

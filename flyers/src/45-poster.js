@@ -710,8 +710,8 @@ Daniel Hirth · The Hirth Group · 310.300.2838`,
     tags: '#CommercialRealEstate #CRE #CREBroker #ClientFirst #HirthGroup #KWCommercial #LosAngelesRealEstate #LARealEstate #InvestmentProperty #RealEstateInvesting #CommercialProperty #DealFlow #SoldByHirth #Testimonial #RealEstateStrategy' },
 
   /* The six above all argue a principle in the same register — Daniel stating
-     how the business ought to work. Four of these run in a fortnight, back to
-     back, and six variations on one voice reads as one voice. These six break
+     how the business ought to work. They run one a week, back to back, and
+     six variations on one voice reads as one voice. These six break
      the shape on purpose: a specific street, a buyer instead of a seller, an
      hour of the actual job, a joke, a tenant, and a deal that did not happen. */
 

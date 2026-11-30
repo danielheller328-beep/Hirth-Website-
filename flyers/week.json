@@ -1,38 +1,38 @@
 {
-  "week": 75,
-  "starts": "2026-11-16",
-  "ends": "2026-11-29",
-  "recorded": "2026-11-24",
+  "week": 152,
+  "starts": "2026-11-30",
+  "ends": "2026-12-06",
+  "recorded": "2026-11-30",
   "carousels": [
     {
-      "id": "ccarryback",
-      "topic": "Seller Financing",
+      "id": "c1031",
+      "topic": "1031 Exchange",
+      "art_direction": "Signal"
+    },
+    {
+      "id": "ccap",
+      "topic": "Underwriting",
       "art_direction": "Nocturne"
     },
     {
-      "id": "cinsure",
-      "topic": "Insurance",
+      "id": "cwait",
+      "topic": "Pricing",
       "art_direction": "Dossier"
     },
     {
-      "id": "cvacant",
-      "topic": "Vacancy",
+      "id": "crent",
+      "topic": "Due Diligence",
       "art_direction": "Blueprint"
     },
     {
-      "id": "cland",
-      "topic": "Land Value",
+      "id": "coffmkt",
+      "topic": "Deal Flow",
       "art_direction": "Atelier"
     },
     {
-      "id": "cassume",
-      "topic": "Assumption",
+      "id": "cnnn",
+      "topic": "Net Lease",
       "art_direction": "Midnight"
-    },
-    {
-      "id": "cphase1",
-      "topic": "Environmental",
-      "art_direction": "Signal"
     }
   ],
   "listings": [
@@ -48,38 +48,38 @@
   "linkedin": [
     {
       "day": "Monday",
-      "topic": "Underwriting",
-      "title": "The cap rate on the flyer is not the cap rate"
+      "topic": "Transfer Tax",
+      "title": "In the City of LA, transfer tax is part of the price"
     },
     {
       "day": "Tuesday",
-      "topic": "Pricing",
-      "title": "What holding out actually costs"
+      "topic": "Due Diligence",
+      "title": "The estoppel is where the story stops matching the file"
     },
     {
       "day": "Wednesday",
-      "topic": "1031 Exchange",
-      "title": "45 and 180"
+      "topic": "Negotiation",
+      "title": "Price is one term"
     },
     {
       "day": "Thursday",
-      "topic": "Deal Flow",
-      "title": "The good deals are gone before they are listed"
+      "topic": "Submarkets",
+      "title": "The submarket is not the city"
     },
     {
       "day": "Friday",
-      "topic": "Due Diligence",
-      "title": "Read the rent roll before the offering memorandum"
+      "topic": "The Business",
+      "title": "The deal you walk away from"
     },
     {
       "day": "Saturday",
-      "topic": "Net Lease",
-      "title": "A 4.25% cap is not expensive. It is a different product."
+      "topic": "Owner-Users",
+      "title": "Owner-users are quietly the strongest buyers right now"
     },
     {
       "day": "Sunday",
-      "topic": "The Business",
-      "title": "Everyone sees the same listings"
+      "topic": "Process",
+      "title": "A quiet escrow is a designed escrow"
     }
   ],
   "bank": {

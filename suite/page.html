@@ -127,11 +127,11 @@ body{
       </div>
       <div class="app-body">
         <div class="app-name">Post Maker</div>
-        <div class="app-desc">A whole new set builds itself every two weeks &mdash; mostly flyers of
-          Daniel, plus a carousel, two stories and seven LinkedIn pieces, captioned and ready to
-          publish. There is nothing to run.</div>
+        <div class="app-desc">A whole new set builds itself every Monday &mdash; mostly flyers of
+          Daniel, plus a carousel, two stories and seven LinkedIn pieces, one a day, captioned and
+          ready to publish. There is nothing to run.</div>
         <div class="app-meta">
-          <span class="chip gold">New set every 2 weeks</span>
+          <span class="chip gold">New set every Monday</span>
           <span class="chip">4 flyers &middot; 1 carousel &middot; 2 stories</span>
           <span class="chip blue">7 LinkedIn</span>
         </div>
@@ -175,10 +175,10 @@ body{
 </div>
 
 <script>
-/* the pill states when the next set lands, from the same fortnight clock the
+/* the pill states when the next set lands, from the same weekly clock the
    kit runs on — anchored to the same Monday so the two never disagree */
 (function () {
-  var RUN_WEEKS = 2, EPOCH = Date.UTC(2024, 0, 1), DAY = 864e5;
+  var RUN_WEEKS = 1, EPOCH = Date.UTC(2024, 0, 1), DAY = 864e5;
   function mondayOf(d) {
     var u = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
     return u - ((new Date(u).getUTCDay() + 6) % 7) * DAY;
