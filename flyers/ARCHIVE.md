@@ -2,6 +2,19 @@
 
 What the kit put out, week by week. Written by `flyers/weekly.py`.
 
+## Week 153 · 07 Dec 2026 – 13 Dec 2026
+
+| Post | Topic | Art direction |
+|---|---|---|
+| cprop13 | Property Tax | Nocturne |
+| cdom | Days on Market | Dossier |
+| cestop | Due Diligence | Blueprint |
+| cula | Transfer Tax | Atelier |
+| cmaturity | Debt | Midnight |
+| cbov | Valuation | Signal |
+
+LinkedIn: The cap rate on the flyer is not the cap rate, What holding out actually costs, 45 and 180, The good deals are gone before they are listed, Read the rent roll before the offering memorandum, A 4.25% cap is not expensive. It is a different product., Everyone sees the same listings
+
 ## Week 152 · 30 Nov 2026 – 06 Dec 2026
 
 | Post | Topic | Art direction |
