@@ -2,6 +2,19 @@
 
 What the kit put out, week by week. Written by `flyers/weekly.py`.
 
+## Week 154 · 14 Dec 2026 – 20 Dec 2026
+
+| Post | Topic | Art direction |
+|---|---|---|
+| ccredit | Leasing | Dossier |
+| ccapex | Capital | Blueprint |
+| ccarry | Structure | Atelier |
+| creview | Client Review | Midnight |
+| cpark | Parking | Signal |
+| czone | Entitlements | Nocturne |
+
+LinkedIn: The seller’s tax bill is not your tax bill, Nobody buys the third price cut, The maturity date is the real deadline, Appraisal vs broker opinion, Ten years from a weak tenant is not ten years, Seller financing is a pricing tool, Deferred maintenance is a price, not a surprise
+
 ## Week 153 · 07 Dec 2026 – 13 Dec 2026
 
 | Post | Topic | Art direction |
