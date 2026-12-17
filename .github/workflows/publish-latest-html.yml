@@ -39,6 +39,7 @@ jobs:
             # full HTML documents, so without this guard a push that rebuilds
             # either would be mistaken for a new website upload and copied over
             # index.html — replacing the public site with an internal tool.
+            [[ "$file" == properties/* || "$file" == .github/* ]] && return 1
             [[ "$file" == flyers/* ]] && return 1
             [[ "$file" == suite/* ]] && return 1
 
@@ -204,6 +205,8 @@ jobs:
               print("CARTO map authentication already preserved.")
           PY
 
+          # Regenerate shareable URLs from the same normalized inventory.
+          node .github/property-pages/build.cjs
           touch .nojekyll
           printf '%s\n' "$site_file" > .published-source
 
@@ -224,5 +227,5 @@ jobs:
             exit 0
           fi
 
-          git commit -m "Publish newest website: ${{ steps.publish.outputs.site_file }}"
+          git commit -m "Publish newest website: $(cat .published-source)"
           git push

@@ -1,0 +1,239 @@
+<!-- @dsCard group="Website" viewport="1440x900" subtitle="Redesigned hirthgroup.com — click-through: home, listings, profile, contact" name="Hirth Group Website" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/">
+<title>5358 Cartwright Avenue, North Hollywood, CA 91601 | Closed $2,400,000 | The Hirth Group</title>
+<meta data-property name="description" content="5358 Cartwright Avenue · Closed $2,400,000 · North Hollywood, CA 91601 · Industrial Building · Bow-Truss Industrial Building on a Corner Lot · The Hirth Group">
+<meta data-property property="og:title" content="5358 Cartwright Avenue, North Hollywood, CA 91601 | Closed $2,400,000 | The Hirth Group">
+<meta data-property property="og:description" content="5358 Cartwright Avenue · Closed $2,400,000 · North Hollywood, CA 91601 · Industrial Building · Bow-Truss Industrial Building on a Corner Lot · The Hirth Group">
+<meta data-property property="og:type" content="website">
+<meta data-property property="og:url" content="https://hirthgroup.com/properties/5358-cartwright-avenue/">
+<meta data-property property="og:image" content="https://hirthgroup.com/assets/photos/closed/5358-cartwright.jpg">
+<link rel="canonical" href="https://hirthgroup.com/properties/5358-cartwright-avenue/">
+<link rel="icon" href="assets/logo-hirth-group.png">
+<link rel="apple-touch-icon" href="assets/logo-hirth-group.png">
+<template id="__bundler_thumbnail">
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+<rect width="100" height="100" fill="#0a141a"/>
+<text x="50" y="60" font-family="Georgia, serif" font-size="44" fill="#1b9cd8" text-anchor="middle">H</text>
+</svg>
+</template>
+<link rel="stylesheet" href="styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/lucide@0.323.0"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script>window.__ASSET=function(p){return p;};window.__ASSET_MAP={};</script>
+<!-- PHOTO-FALLBACK: keep this script. If a photo under assets/ is missing, it loads the same file from the top level of the repo (where GitHub uploads often land). -->
+<script>document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var s=t.getAttribute("src")||"";if(s.indexOf("data:")===0||!/(^|\/)assets\//.test(s))return;t.dataset.rootTry="1";e.stopPropagation();t.src=s.split("/").pop();},true);</script>
+<script>window.__ASSET_MAP={};window.__ASSET=function(p){if(!p)return p;var k=String(p).split('/').pop();return (window.__ASSET_MAP&&window.__ASSET_MAP[k])||p;};</script>
+<script src="_assets-1.js"></script>
+<script src="_assets-2.js"></script>
+<script src="_assets-3.js"></script>
+<script src="_assets-4.js"></script>
+<script src="_assets-5.js"></script>
+<script src="_assets-6.js"></script>
+<script src="_assets-7.js"></script>
+<script src="_assets-8.js"></script>
+<script src="_assets-9.js"></script>
+<script src="ds-bundle.js" defer></script>
+
+<link rel="stylesheet" href="/properties/site.css?v=83c9b8b610eb">
+<script>
+// The world map behind the whole site keeps zooming in as you scroll down — the
+// descent never truly ends. Eased every frame so stepped wheel input stays fluid.
+(() => {
+  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+  let cur = 0, last = 0, zoom = null, dh = 1, prev = '';
+  // scrollHeight is a layout read — sample it on change, never per frame.
+  const measure = () => { dh = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1); };
+  window.addEventListener('resize', measure, { passive: true });
+  setInterval(() => { if (!document.hidden && !document.documentElement.classList.contains('heavy-page')) measure(); }, 2000);
+  let runningZ = false;
+  const loop = (now) => {
+    if (document.hidden) { runningZ = false; return; }
+    if (!zoom) { zoom = document.querySelector('.world-zoom'); if (zoom) measure(); }
+    if (!zoom || document.documentElement.classList.contains('heavy-page')) { runningZ = false; return; }
+    const sp = Math.min((window.scrollY || 0) / dh, 1);
+    const dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
+    cur += (sp - cur) * (1 - Math.exp(-dt * 6));
+    const t = 'translate3d(0,' + (cur * -4).toFixed(2) + 'vh,0) scale(' + (1 + cur * 0.5).toFixed(4) + ')';
+    if (t !== prev) { zoom.style.transform = t; prev = t; }
+    last = now;
+    if (Math.abs(sp - cur) > 0.0004) requestAnimationFrame(loop);
+    else runningZ = false;
+  };
+  // A permanently-running rAF costs work every 16ms even when the page is
+  // still. Run only while the eased value is catching up, then park until the
+  // next scroll wakes us.
+  const wakeZ = () => { if (runningZ || document.hidden) return; runningZ = true; last = 0; requestAnimationFrame(loop); };
+  window.addEventListener('scroll', wakeZ, { passive: true });
+  window.addEventListener('resize', wakeZ, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeZ(); });
+  wakeZ();
+})();
+(() => {
+  const SEL = '.tilt3d, .svc';
+  document.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && e.target.closest(SEL);
+    if (!el) return;
+    const depth = window.__tiltDepth === undefined ? 1 : window.__tiltDepth;
+    if (!depth) return;
+    const r = el.getBoundingClientRect();
+    if (!depth || document.documentElement.classList.contains('heavy-page')) return;
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    // Big elements (wide photos, panels) tilt less than small cards.
+    const sizeDamp = Math.max(0.35, Math.min(1, 420 / Math.max(r.width, r.height, 1)));
+    const max = 9 * depth * sizeDamp;
+    el.style.transform = 'perspective(900px) rotateX(' + (-py * max).toFixed(2) + 'deg) rotateY(' + (px * max).toFixed(2) + 'deg) translateY(-4px)';
+    if (!el.__tiltBound) {
+      el.__tiltBound = true;
+      el.addEventListener('pointerleave', () => { el.style.transform = ''; });
+    }
+  }, { passive: true });
+
+  let heroPar = [], heroTick = 0;
+  document.addEventListener('scroll', () => {
+    const now = performance.now();
+    if (now - heroTick > 500) { heroTick = now; heroPar = [].slice.call(document.querySelectorAll('.hero-par')); }
+    if (!heroPar.length) return;
+    const y = window.scrollY;
+    const depth = window.__tiltDepth === undefined ? 1 : window.__tiltDepth;
+    for (let i = 0; i < heroPar.length; i++) heroPar[i].style.transform = 'translateY(' + (y * 0.28 * depth).toFixed(1) + 'px) scale(1.12)';
+  }, { passive: true });
+})();
+
+// Scroll-reveal driver — IntersectionObserver instead of a perpetual
+// scroll/resize/mutation + 600ms setInterval sweep (that combo was scanning the
+// whole DOM continuously and was a real source of the site feeling laggy).
+// Reveal state lives in data attributes so React re-renders (tweaks) can't reset it.
+(() => {
+  requestAnimationFrame(() => document.documentElement.classList.add('anim-ok'));
+  const SEL = '.reveal3d:not([data-in]), .reveal-up:not([data-in]), .reveal-clip:not([data-in]), .reveal-left:not([data-in]), .reveal-right:not([data-in]), .reveal-lines:not([data-in])';
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      el.setAttribute('data-in', '1');
+      setTimeout(() => el.setAttribute('data-done', '1'), 1100);
+      io.unobserve(el);
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
+  const observeNew = () => {
+    document.querySelectorAll(SEL).forEach((el) => {
+      const vh = window.innerHeight;
+      const r = el.getBoundingClientRect();
+      // Some constrained/preview iframe contexts never fire IntersectionObserver
+      // callbacks at all — reveal immediately for anything already in (or near)
+      // view instead of depending solely on the observer, so content is never
+      // permanently stuck invisible. IO still handles below-the-fold reveal-on-scroll.
+      if (vh < 10 || (r.top < vh * 0.95 && r.bottom > 0)) {
+        el.setAttribute('data-in', '1');
+        setTimeout(() => el.setAttribute('data-done', '1'), 1100);
+      } else {
+        io.observe(el);
+      }
+    });
+  };
+  window.addEventListener('DOMContentLoaded', () => {
+    const root = document.getElementById('root');
+      let queued = false;
+      const scheduleObserve = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; observeNew(); });
+      };
+      if (root) new MutationObserver(scheduleObserve).observe(root, { childList: true, subtree: true });
+    observeNew();
+    // Last-resort safety net: if something still never revealed (e.g. this IO
+    // never fires in this environment), force everything visible after a beat.
+    setTimeout(() => document.querySelectorAll(SEL).forEach((el) => el.setAttribute('data-in', '1')), 1500);
+  });
+})();
+
+// Cursor: a precise instrument — instant dot + eased hairline ring that opens
+// over interactive elements. rAF-gated; desktop pointers only.
+(() => {
+  if (!window.matchMedia('(pointer: fine)').matches) return;
+  window.addEventListener('DOMContentLoaded', () => {
+    const dot = document.createElement('div'); dot.className = 'cursor-dot';
+    const ring = document.createElement('div'); ring.className = 'cursor-ring';
+    document.body.append(dot, ring);
+    let mx = -600, my = -600, rx = -600, ry = -600, nx = 0, ny = 0;
+    const parOk = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+    document.addEventListener('pointermove', (e) => {
+      mx = e.clientX; my = e.clientY;
+      document.body.classList.add('cursor-on');
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => document.body.classList.remove('cursor-on'));
+    document.addEventListener('pointerover', (e) => {
+      const hit = e.target.closest && e.target.closest('a, button, input, select, textarea, label, .tilt3d, .svc');
+      ring.classList.toggle('big', !!hit);
+    }, { passive: true });
+    // The parallax layers are a fixed handful of background nodes — resolve them
+    // once instead of walking the DOM 60x a second (with 180 cards on the closed
+    // page that query alone was the frame budget).
+    let parEls = [];
+    const collect = () => { parEls = [].slice.call(document.querySelectorAll('[data-cursor-par]')).map((el) => [el, parseFloat(el.getAttribute('data-cursor-par')) || 0]); };
+    collect();
+    setInterval(() => { if (!document.hidden) collect(); }, 4000);
+    let pdot = '', pring = '', ppar = '', lastSettled = null;
+    let running = false;
+    const loop = () => {
+      if (document.hidden) { running = false; return; }
+      const restX = Math.abs(mx - rx), restY = Math.abs(my - ry);
+      rx += (mx - rx) * 0.22; ry += (my - ry) * 0.22;
+      const d = 'translate(' + mx + 'px,' + my + 'px)';
+      if (d !== pdot) { dot.style.transform = d; pdot = d; }
+      const rg = 'translate(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px)';
+      if (rg !== pring) { ring.style.transform = rg; pring = rg; }
+      if (parOk) {
+        const tx = mx > -500 ? (mx / window.innerWidth) - 0.5 : 0;
+        const ty = my > -500 ? (my / window.innerHeight) - 0.5 : 0;
+        nx += (tx - nx) * 0.055; ny += (ty - ny) * 0.055;
+        const key = nx.toFixed(4) + ',' + ny.toFixed(4);
+        if (key !== ppar) {
+          ppar = key;
+          for (let i = 0; i < parEls.length; i++) {
+            const el = parEls[i][0], f = parEls[i][1];
+            el.style.transform = 'translate3d(' + (nx * f).toFixed(2) + 'px,' + (ny * f).toFixed(2) + 'px,0)';
+          }
+        }
+      }
+      // Park once the ring has caught the cursor and the parallax has settled;
+      // the next pointermove restarts it.
+      if (restX > 0.3 || restY > 0.3 || ppar !== lastSettled) { lastSettled = ppar; requestAnimationFrame(loop); }
+      else running = false;
+    };
+    const wake = () => { if (running || document.hidden) return; running = true; requestAnimationFrame(loop); };
+    window.addEventListener('pointermove', wake, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+    wake();
+  });
+})();
+</script>
+</head>
+<body>
+<template id="__bundler_thumbnail">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#14242e"/><text x="50" y="60" font-family="Georgia, serif" font-size="34" fill="#c9a24d" text-anchor="middle">H</text></svg>
+</template>
+<div id="root"><main style="padding:2rem;color:white;background:#0b141a"><h1>5358 Cartwright Avenue</h1><p>5358 Cartwright Avenue · Closed $2,400,000 · North Hollywood, CA 91601 · Industrial Building · Bow-Truss Industrial Building on a Corner Lot · The Hirth Group</p><p>The Hirth Group is delighted to announce the successful closing of 5358 Cartwright Avenue, situated in the heart of the North Hollywood Arts District. This property features a well-preserved industrial building with a distinctive bow-truss ceiling, encompassing approximately 4,960 square feet on an estimated 11,885 square foot corner lot, zoned LAMR1.</p><p>Daniel Hirth and Alex Reyhan represented the seller in this transaction. During the first two weeks of marketing, the property received over a dozen offers. Due to a high demand for industrial space in the North Hollywood area, our team effectively sparked a bidding war for this asset, which led to a closing at the full list price with an all-cash buyer. The buyer had a 5-day due diligence period, and the deal closed in 20 days. Through a combination of our strategic marketing efforts and the current market uncertainties, we were also able to secure a $250,000 non-refundable pass-through to our seller upon the removal of contingencies, ensuring the buyer’s commitment to proceed with the sale.</p><p>This transaction marked the first sale for the seller’s family in the past four decades, and our agents took great responsibility to ensure that the seller received maximum compensation for their property.</p><a style="color:white" href="/">The Hirth Group</a></main></div>
+
+<script src="/properties/closed.js?v=29cb3685bb11"></script>
+<script type="text/babel" src="/properties/site.jsx?v=9ac165b409e2"></script>
+
+
+
+
+
+
+
+
+</body>
+</html>
