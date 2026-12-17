@@ -39,6 +39,9 @@ jobs:
             # full HTML documents, so without this guard a push that rebuilds
             # either would be mistaken for a new website upload and copied over
             # index.html — replacing the public site with an internal tool.
+            case "$file" in
+              for-sale/*|for-lease/*|closed/*|leased/*|team/*|services/*|testimonials/*|daniel-hirth/*|alex-reyhan/*|contact/*) return 1 ;;
+            esac
             [[ "$file" == properties/* || "$file" == .github/* ]] && return 1
             [[ "$file" == flyers/* ]] && return 1
             [[ "$file" == suite/* ]] && return 1
@@ -206,6 +209,8 @@ jobs:
           PY
 
           # Regenerate shareable URLs from the same normalized inventory.
+          export HIRTH_COMPILER="$RUNNER_TEMP/hirth-babel.js"
+          curl -fsSL --max-time 15 https://unpkg.com/@babel/standalone@7.29.0/babel.min.js -o "$HIRTH_COMPILER" || true
           node .github/property-pages/build.cjs
           touch .nojekyll
           printf '%s\n' "$site_file" > .published-source

@@ -48,6 +48,19 @@ const records = listings.map(l => {
   return {path:url,seo:{title,tags}};
 });
 
+const pages = {};
+for (const [id, slug, label] of [
+  ['home', '', 'The Hirth Group'], ['properties-for-sale','for-sale','Properties for Sale'],
+  ['properties-for-lease','for-lease','Properties for Lease'], ['properties-closed','closed','Closed Sales'],
+  ['properties-leased','leased','Leased Properties'], ['about-team','team','Our Team'],
+  ['about-services','services','Services'], ['about-testimonials','testimonials','Testimonials'],
+  ['daniel-hirth','daniel-hirth','Daniel Hirth'], ['alex-reyhan','alex-reyhan','Alex Reyhan'],
+  ['contact','contact','Contact']
+]) {
+  const path = slug ? '/' + slug + '/' : '/';
+  const title = slug ? label + ' | The Hirth Group' : label;
+  pages[id] = {path, seo:{title, tags:{'og:title':title, 'og:url':origin+path, 'og:type':'website'}}};
+}
 const replace = (pattern, replacement) => {
   if (!pattern.test(html)) throw Error('Cannot locate ' + pattern);
   html = html.replace(pattern, () => replacement);
@@ -87,12 +100,24 @@ replace(/  \/\/ BEGIN property routes[\s\S]*?  \/\/ END property routes/, '  // 
 replace(/\/\/ BEGIN property mapping[\s\S]*?\/\/ END property mapping/, [
   '// BEGIN property mapping',
   'window.propertyRoutes = new Map();',
+  'window.sitePages = ' + JSON.stringify(pages) + ';',
   'const propertyRecords = ' + JSON.stringify(records).replaceAll('<','\\u003c') + ';',
   'LISTINGS.filter(l => l.status !== "closed").concat(SOLD_LIST).forEach((l,i) => {',
   '  Object.assign(l,propertyRecords[i]); window.propertyRoutes.set(l.path, l);',
   '});',
   '// END property mapping'
 ].join('\n'));
+// Keep normal browser actions (copy, modifier click and open in new tab).
+html = html.replace(/href="#" onClick=\{\(e\) => \{ e.preventDefault\(\); go\(([^)]+)\); \}\}/g,
+    'href={window.sitePages[$1].path} onClick={e => go($1, e)}')
+  .replace(/onClick=\{\(\) => go\(('(?:properties-for-sale|about-[a-z]+|contact)'|m\.page)\)\}/g,
+    'href={window.sitePages[$1].path} onClick={e => go($1, e)}')
+  .replace("onClick={() => { go('contact'); }}", "href={window.sitePages.contact.path} onClick={e => go('contact', e)}");
+const ds = read('ds-bundle.js')
+  .replace('if (onOpen) {', 'if (onOpen && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) {')
+  .replaceAll('const go = page => e => {\n    e.preventDefault();', 'const go = page => e => {\n    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n    e.preventDefault();')
+  .replace(/href: "#",\n    onClick: go\(([^)]+)\)/g, 'href: window.sitePages?.[$1]?.path || "#",\n    onClick: go($1)');
+write('ds-bundle.js', ds);
 if (!html.includes('href={l.path} className="sold-card"') || html.includes('setSelected(null)') || !html.includes('href={l.path} onOpen')) throw Error('Listing markup changed');
 
 // Keep the uploaded homepage self-contained. The smaller static pages reuse
@@ -125,19 +150,36 @@ const source = blocks.map(b => b[1]).join('\n;\n')
   ].join('\n'))
   .replace('function ListingModal({ listing, onClose, go }) {', 'function ListingModal({ listing, onClose, go }) {\n  const firstVisit = React.useRef(Boolean(listing));\n  React.useEffect(() => { if (!listing) firstVisit.current = false; }, [listing]);')
   .replace("animation: 'pageIn 0.3s var(--ease-out) both'", "animation: firstVisit.current ? 'none' : 'pageIn 0.3s var(--ease-out) both'");
-const jsx = shared('site.jsx', source);
+// Compile once per upload rather than on every new tab. If the pinned
+// compiler is unavailable, preserve the previous browser-based path.
+const compiler = process.env.HIRTH_COMPILER;
+let js;
+if (compiler && fs.existsSync(compiler) && crypto.createHash('sha384').update(fs.readFileSync(compiler)).digest('base64') === 'm08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y') {
+  js = require(path.resolve(compiler)).transform(source, {presets:['react'],compact:true,comments:false}).code;
+}
+const jsx = shared(js ? 'site.js' : 'site.jsx', js || source);
 const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 const style = shared('site.css',css.replaceAll("url('assets/", "url('/assets/"));
 const closed = html.match(/<script>(\/\/ Auto-generated manifest[\s\S]*?)<\/script>/)[1];
 const manifest = shared('closed.js',closed);
-const shell = html
+let shell = html
   .replace(/<script src="([^"]+)"/g, '<script defer src="$1"')
   .replace('<script defer src="ds-bundle.js" defer>', '<script defer src="ds-bundle.js">')
   .replace('<base href="/">','<base href="/">\n<style>html,body{background:#0b141a;margin:0}</style>')
   .replace(/<script type="text\/babel">[\s\S]*?<\/script>/g, '')
   .replace('<style>' + css + '</style>', '<link rel="stylesheet" href="'+style+'">')
   .replace('<script>' + closed + '</script>', '<script defer src="'+manifest+'"></script>\n<script type="text/babel" src="'+jsx+'"></script>');
+if (js) shell = shell.replace(/<script defer src="https:\/\/unpkg.com\/@babel\/standalone[^>]+><\/script>/, '')
+  .replace('<script type="text/babel" src="'+jsx+'"', '<script defer src="'+jsx+'"');
 const paths = ['/'];
+for (const {path:url,seo} of Object.values(pages)) {
+  if (url === '/') continue;
+  const meta = Object.entries(seo.tags).map(([key,value]) => '<meta data-property property="'+key+'" content="'+escape(value)+'">').join('\n');
+  const page = shell.replace('<title>The Hirth Group</title>', '<title>'+escape(seo.title)+'</title>\n'+meta)
+    .replace('rel="canonical" href="' + origin + '/"', 'rel="canonical" href="' + origin + url + '"');
+  write('.' + url + 'index.html', page);
+  paths.push(url);
+}
 records.forEach(({path:url,seo:{title,tags}},i) => {
   const l = listings[i];
   const tagsHTML = Object.entries(tags).map(([key,value]) =>
@@ -146,7 +188,7 @@ records.forEach(({path:url,seo:{title,tags}},i) => {
   const preload = photo ? '<link rel="preload" as="image" fetchpriority="high" href="' + escape(photo) + '">' : '';
   const preview = '<div data-first-photo style="max-width:1180px;margin:auto;background:var(--surface-inverse)">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;padding:20px 32px;background:var(--navy-950)">' +
-    '<a href="/?go=properties-' + (l.status === 'in-escrow' ? 'for-sale' : l.status) + '" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--text-inverse-secondary);font:var(--weight-medium) 12px var(--font-sans);letter-spacing:var(--tracking-caps);text-transform:uppercase"><span style="font-size:15px">←</span>Back to Listings</a>' +
+    '<a href="' + pages['properties-' + (l.status === 'in-escrow' ? 'for-sale' : l.status)].path + '" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--text-inverse-secondary);font:var(--weight-medium) 12px var(--font-sans);letter-spacing:var(--tracking-caps);text-transform:uppercase"><span style="font-size:15px">←</span>Back to Listings</a>' +
     '<img src="assets/logo-hirth-white.png" alt="The Hirth Group" style="height:40px;width:auto"></div>' +
     '<div style="width:100%;aspect-ratio:16/9;background:var(--navy-900)">' +
     (photo ? '<img fetchpriority="high" src="' + escape(photo) + '" alt="' + escape(l.title) + '" style="display:block;width:100%;height:100%;object-fit:contain">' : '') +

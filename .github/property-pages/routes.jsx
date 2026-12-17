@@ -2,12 +2,11 @@
   const [initial] = React.useState(() => {
     const listing = window.propertyRoutes.get(location.pathname);
     const requested = new URLSearchParams(location.search).get('go');
-    const valid = ['home', 'properties-for-sale', 'properties-for-lease', 'properties-closed', 'properties-leased', 'daniel-hirth', 'alex-reyhan', 'about-team', 'about-services', 'about-testimonials', 'contact'];
-    let saved;
-    try { saved = localStorage.getItem('hirth-kit-page'); } catch {}
+    const current = Object.keys(window.sitePages).find(id => window.sitePages[id].path === location.pathname);
     const section = listing ? 'properties-' + (listing.status === 'in-escrow' ? 'for-sale' : listing.status)
-      : valid.includes(requested) ? requested : valid.includes(saved) ? saved : 'home';
-    return { page: section, listing, search: location.search, url: listing || valid.includes(requested) ? '/' : location.pathname + location.search };
+      : Object.hasOwn(window.sitePages, requested) ? requested : current || 'home';
+    const url = listing || requested ? window.sitePages[section].path : location.pathname + location.search;
+    return { page: section, listing, search: location.search, url };
   });
   const [page, setPage] = React.useState(initial.page);
   const [active, setActive] = React.useState(initial.listing);
@@ -15,11 +14,13 @@
   const isFlyer = active && (showFlyer || flyerOnly(active));
   const selected = isFlyer ? null : active;
   const flyer = isFlyer ? active : null;
-  const go = (p) => {
+  const go = (p, e) => {
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+    if (e) e.preventDefault();
     setActive(null);
     setShowFlyer(false);
     setPage(p);
-    history.pushState({ hirth: 1, page: p }, '', '/');
+    history.pushState({ hirth: 1, page: p }, '', window.sitePages[p].path);
     window.scrollTo({ top: 0 });
   };
   window.HirthOpenListing = (l) => {
@@ -51,12 +52,9 @@
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   React.useEffect(() => {
-    try { localStorage.setItem('hirth-kit-page', page); } catch {}
-  }, [page]);
-  React.useEffect(() => {
-    const info = active?.seo;
+    const info = active?.seo || window.sitePages[page].seo;
     document.title = info?.title || 'The Hirth Group';
-    document.querySelector('link[rel="canonical"]').href = location.origin + (active?.path || '/');
+    document.querySelector('link[rel="canonical"]').href = location.origin + (active?.path || window.sitePages[page].path);
     document.querySelectorAll('meta[data-property]').forEach(el => el.remove());
     if (info) {
       for (const [name, content] of Object.entries(info.tags)) {
@@ -67,4 +65,4 @@
         document.head.appendChild(tag);
       }
     }
-  }, [active]);
+  }, [active, page]);

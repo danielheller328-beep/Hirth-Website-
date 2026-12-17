@@ -580,7 +580,7 @@ function PropertyCard({
   return /*#__PURE__*/React.createElement("a", {
     href: href,
     onClick: e => {
-      if (onOpen) {
+      if (onOpen && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) {
         e.preventDefault();
         onOpen({
           image,
@@ -803,6 +803,7 @@ function NavBar({
   const [open, setOpen] = React.useState(null); // 'properties' | 'about' | null
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const go = page => e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     setOpen(null);
     setMobileOpen(false);
@@ -856,7 +857,7 @@ function NavBar({
     }
   }, items.map(([page, lbl]) => /*#__PURE__*/React.createElement("a", {
     key: page,
-    href: "#",
+    href: window.sitePages?.[page]?.path || "#",
     onClick: go(page),
     style: {
       display: 'block',
@@ -897,7 +898,7 @@ function NavBar({
       gap: '32px'
     }
   }, /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['home']?.path || "#",
     onClick: go('home'),
     style: {
       display: 'flex',
@@ -960,15 +961,15 @@ function NavBar({
       gap: '32px'
     }
   }, /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['home']?.path || "#",
     onClick: go('home'),
     style: linkStyle(active === 'home')
   }, "Home"), menu('properties', 'Properties', [['properties-for-sale', 'For Sale'], ['properties-for-lease', 'For Lease'], ['properties-closed', 'Closed'], ['properties-leased', 'Leased']]), menu('about', 'About', [['about-team', 'The Team'], ['about-services', 'Services'], ['about-testimonials', 'Testimonials']]), /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['contact']?.path || "#",
     onClick: go('contact'),
     style: linkStyle(active === 'contact')
   }, "Contact"), /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['contact']?.path || "#",
     onClick: go('contact'),
     style: {
       fontFamily: 'var(--font-sans)',
@@ -1030,7 +1031,7 @@ function NavBar({
     }
   }, [['home', 'Home'], ['properties-for-sale', 'For Sale'], ['properties-for-lease', 'For Lease'], ['properties-closed', 'Closed'], ['properties-leased', 'Leased'], ['about-team', 'The Team'], ['about-services', 'Services'], ['about-testimonials', 'Testimonials'], ['contact', 'Contact']].map(([page, lbl]) => /*#__PURE__*/React.createElement("a", {
     key: page,
-    href: "#",
+    href: window.sitePages?.[page]?.path || "#",
     onClick: go(page),
     style: {
       display: 'block',
@@ -1082,6 +1083,7 @@ function SiteFooter({
     if (/.+@.+\..+/.test(email)) setSubscribed(true);
   };
   const go = page => e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     onNavigate && onNavigate(page);
   };
@@ -1135,19 +1137,19 @@ function SiteFooter({
   }, "Commercial real estate brokerage \u2014 retail, industrial, office & multifamily across greater Los Angeles.")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
     style: colTitle
   }, "Properties"), /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['properties-for-sale']?.path || "#",
     onClick: go('properties-for-sale'),
     style: link
   }, "For Sale"), /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['properties-for-lease']?.path || "#",
     onClick: go('properties-for-lease'),
     style: link
   }, "For Lease"), /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['properties-closed']?.path || "#",
     onClick: go('properties-closed'),
     style: link
   }, "Closed"), /*#__PURE__*/React.createElement("a", {
-    href: "#",
+    href: window.sitePages?.['properties-leased']?.path || "#",
     onClick: go('properties-leased'),
     style: link
   }, "Leased")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("p", {
