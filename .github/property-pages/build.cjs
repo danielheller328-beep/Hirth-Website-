@@ -104,27 +104,63 @@ function shared(name, source) {
   return '/properties/' + name + '?v=' + hash;
 }
 const blocks = [...html.matchAll(/<script type="text\/babel">([\s\S]*?)<\/script>/g)];
-const jsx = shared('site.jsx', blocks.map(b => b[1]).join('\n;\n'));
+// Direct visits should not wait for unrelated brochure HEAD requests or
+// retry missing nested image paths. Resolve known root copies at build time.
+const copies = {};
+for (const l of listings) {
+  for (const src of [l.image, ...(l.gallery || []), l.flyer]) {
+    if (typeof src === 'string' && src.startsWith('assets/') && !fs.existsSync(src) && fs.existsSync(path.basename(src))) {
+      copies[src] = path.basename(src);
+    }
+  }
+}
+const source = blocks.map(b => b[1]).join('\n;\n')
+  .replace(/^\(function\(\)\{try\{LISTINGS\.forEach.*XMLHttpRequest.*$/m, '')
+  .replace('window.propertyRoutes = new Map();', 'window.propertyRoutes = new Map();\nconst rootCopies = '+JSON.stringify(copies)+';')
+  .replace('Object.assign(l,propertyRecords[i]);', [
+    'Object.assign(l,propertyRecords[i]);',
+    '  if (rootCopies[l.image]) l.image = rootCopies[l.image];',
+    '  if (rootCopies[l.flyer]) l.flyer = rootCopies[l.flyer];',
+    '  if (l.gallery) l.gallery = l.gallery.map(p => rootCopies[p] || p);\n '
+  ].join('\n'))
+  .replace('function ListingModal({ listing, onClose, go }) {', 'function ListingModal({ listing, onClose, go }) {\n  const firstVisit = React.useRef(Boolean(listing));\n  React.useEffect(() => { if (!listing) firstVisit.current = false; }, [listing]);')
+  .replace("animation: 'pageIn 0.3s var(--ease-out) both'", "animation: firstVisit.current ? 'none' : 'pageIn 0.3s var(--ease-out) both'");
+const jsx = shared('site.jsx', source);
 const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 const style = shared('site.css',css.replaceAll("url('assets/", "url('/assets/"));
 const closed = html.match(/<script>(\/\/ Auto-generated manifest[\s\S]*?)<\/script>/)[1];
 const manifest = shared('closed.js',closed);
 const shell = html
+  .replace(/<script src="([^"]+)"/g, '<script defer src="$1"')
+  .replace('<script defer src="ds-bundle.js" defer>', '<script defer src="ds-bundle.js">')
+  .replace('<base href="/">','<base href="/">\n<style>html,body{background:#0b141a;margin:0}</style>')
   .replace(/<script type="text\/babel">[\s\S]*?<\/script>/g, '')
   .replace('<style>' + css + '</style>', '<link rel="stylesheet" href="'+style+'">')
-  .replace('<script>' + closed + '</script>', '<script src="'+manifest+'"></script>\n<script type="text/babel" src="'+jsx+'"></script>');
+  .replace('<script>' + closed + '</script>', '<script defer src="'+manifest+'"></script>\n<script type="text/babel" src="'+jsx+'"></script>');
 const paths = ['/'];
 records.forEach(({path:url,seo:{title,tags}},i) => {
   const l = listings[i];
   const tagsHTML = Object.entries(tags).map(([key,value]) =>
     '<meta data-property ' + (key.startsWith('og:')?'property':'name') + '="' + key + '" content="' + escape(value) + '">').join('\n');
+  const photo = tags['og:image'];
+  const preload = photo ? '<link rel="preload" as="image" fetchpriority="high" href="' + escape(photo) + '">' : '';
+  const preview = '<div data-first-photo style="max-width:1180px;margin:auto;background:var(--surface-inverse)">' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;padding:20px 32px;background:var(--navy-950)">' +
+    '<a href="/?go=properties-' + (l.status === 'in-escrow' ? 'for-sale' : l.status) + '" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--text-inverse-secondary);font:var(--weight-medium) 12px var(--font-sans);letter-spacing:var(--tracking-caps);text-transform:uppercase"><span style="font-size:15px">←</span>Back to Listings</a>' +
+    '<img src="assets/logo-hirth-white.png" alt="The Hirth Group" style="height:40px;width:auto"></div>' +
+    '<div style="width:100%;aspect-ratio:16/9;background:var(--navy-900)">' +
+    (photo ? '<img fetchpriority="high" src="' + escape(photo) + '" alt="' + escape(l.title) + '" style="display:block;width:100%;height:100%;object-fit:contain">' : '') +
+    '</div>' +
+    (l.gallery?.length ? '<div style="display:flex;gap:10px;padding:14px 44px 0;flex-wrap:wrap">' +
+      [l.image,...l.gallery].map((src,k) => '<img loading="lazy" decoding="async" alt="" src="' + escape(copies[src] || src) + '" style="box-sizing:border-box;width:104px;height:68px;object-fit:cover;border:' + (k ? '1px solid var(--border-inverse);opacity:.62' : '2px solid var(--gold-500)') + '">').join('') + '</div>' : '') +
+    '</div>';
   const fallback = '<main style="padding:2rem;color:white;background:#0b141a"><h1>' + escape(l.title) +
     '</h1><p>' + escape(tags.description) + '</p>' +
     (Array.isArray(l.description) ? l.description.map(p => '<p>' + escape(p) + '</p>').join('') : '') +
     '<a style="color:white" href="/">The Hirth Group</a></main>';
-  const page = shell.replace('<title>The Hirth Group</title>', () => '<title>' + escape(title) + '</title>\n' + tagsHTML)
+  const page = shell.replace('<base href="/">', () => '<base href="/">' + preload).replace('<title>The Hirth Group</title>', () => '<title>' + escape(title) + '</title>\n' + tagsHTML)
     .replace('rel="canonical" href="' + origin + '/"', 'rel="canonical" href="' + origin + url + '"')
-    .replace('<div id="root"></div>', () => '<div id="root">' + fallback + '</div>');
+    .replace('<div id="root"></div>', () => '<div id="root">' + preview + fallback + '</div>');
   write('.' + url + 'index.html',page);
   paths.push(url);
 });
