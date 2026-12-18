@@ -521,6 +521,7 @@ try { (() => {
 
 function PropertyCard({
   image,
+  gallery,
   title,
   meta,
   price,
@@ -531,8 +532,11 @@ function PropertyCard({
   onOpen
 }) {
   const [hover, setHover] = React.useState(false);
-  const media = image ? /*#__PURE__*/React.createElement("img", {
-    src: image,
+  const [failedPhotos, setFailedPhotos] = React.useState([]);
+  const cardPhoto = [image, ...(gallery || [])].find(src => src && !failedPhotos.includes(src));
+  const media = cardPhoto ? /*#__PURE__*/React.createElement("img", {
+    src: cardPhoto,
+    onError: () => setFailedPhotos(previous => previous.concat(cardPhoto)),
     alt: title,
     style: {
       width: '100%',

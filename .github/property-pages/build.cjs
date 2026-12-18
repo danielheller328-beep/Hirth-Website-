@@ -97,13 +97,27 @@ if (!html.includes('// BEGIN property routes')) {
   replace(/Object.assign\(window, \{ LISTINGS,[^\n]+/, html.match(/Object.assign\(window, \{ LISTINGS,[^\n]+/)[0] + '\n// BEGIN property mapping\n// END property mapping');
 }
 replace(/  \/\/ BEGIN property routes[\s\S]*?  \/\/ END property routes/, '  // BEGIN property routes\n' + routes + '\n  // END property routes');
+// Resolve flat uploads before rendering, including navigation from the homepage.
+const copies = {};
+for (const l of listings) {
+  for (const src of [l.image, ...(l.gallery || []), l.flyer]) {
+    if (typeof src === 'string' && src.startsWith('assets/') && !fs.existsSync(src) && fs.existsSync(path.basename(src))) {
+      copies[src] = path.basename(src);
+    }
+  }
+}
 replace(/\/\/ BEGIN property mapping[\s\S]*?\/\/ END property mapping/, [
   '// BEGIN property mapping',
   'window.propertyRoutes = new Map();',
+  'const rootCopies = ' + JSON.stringify(copies).replaceAll('<','\\u003c') + ';',
   'window.sitePages = ' + JSON.stringify(pages) + ';',
   'const propertyRecords = ' + JSON.stringify(records).replaceAll('<','\\u003c') + ';',
   'LISTINGS.filter(l => l.status !== "closed").concat(SOLD_LIST).forEach((l,i) => {',
-  '  Object.assign(l,propertyRecords[i]); window.propertyRoutes.set(l.path, l);',
+  '  Object.assign(l,propertyRecords[i]);',
+  '  if (rootCopies[l.image]) l.image = rootCopies[l.image];',
+  '  if (rootCopies[l.flyer]) l.flyer = rootCopies[l.flyer];',
+  '  if (l.gallery) l.gallery = l.gallery.map(p => rootCopies[p] || p);',
+  '  window.propertyRoutes.set(l.path, l);',
   '});',
   '// END property mapping'
 ].join('\n'));
@@ -113,7 +127,16 @@ html = html.replace(/href="#" onClick=\{\(e\) => \{ e.preventDefault\(\); go\(([
   .replace(/onClick=\{\(\) => go\(('(?:properties-for-sale|about-[a-z]+|contact)'|m\.page)\)\}/g,
     'href={window.sitePages[$1].path} onClick={e => go($1, e)}')
   .replace("onClick={() => { go('contact'); }}", "href={window.sitePages.contact.path} onClick={e => go('contact', e)}");
+// Reapply the card fallback if a later export replaces the design bundle.
+// Only try photos for the same listing; reuse its normal empty state at the end.
+const cardMedia = `  const [failedPhotos, setFailedPhotos] = React.useState([]);
+  const cardPhoto = [image, ...(gallery || [])].find(src => src && !failedPhotos.includes(src));
+  const media = cardPhoto ? /*#__PURE__*/React.createElement("img", {
+    src: cardPhoto,
+    onError: () => setFailedPhotos(previous => previous.concat(cardPhoto)),`;
 const ds = read('ds-bundle.js')
+  .replace('function PropertyCard({\n  image,\n  title,', 'function PropertyCard({\n  image,\n  gallery,\n  title,')
+  .replace('  const media = image ? /*#__PURE__*/React.createElement("img", {\n    src: image,', cardMedia)
   .replace('if (onOpen) {', 'if (onOpen && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) {')
   .replaceAll('const go = page => e => {\n    e.preventDefault();', 'const go = page => e => {\n    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n    e.preventDefault();')
   .replace(/href: "#",\n    onClick: go\(([^)]+)\)/g, 'href: window.sitePages?.[$1]?.path || "#",\n    onClick: go($1)');
@@ -129,25 +152,8 @@ function shared(name, source) {
   return '/properties/' + name + '?v=' + hash;
 }
 const blocks = [...html.matchAll(/<script type="text\/babel">([\s\S]*?)<\/script>/g)];
-// Direct visits should not wait for unrelated brochure HEAD requests or
-// retry missing nested image paths. Resolve known root copies at build time.
-const copies = {};
-for (const l of listings) {
-  for (const src of [l.image, ...(l.gallery || []), l.flyer]) {
-    if (typeof src === 'string' && src.startsWith('assets/') && !fs.existsSync(src) && fs.existsSync(path.basename(src))) {
-      copies[src] = path.basename(src);
-    }
-  }
-}
 const source = blocks.map(b => b[1]).join('\n;\n')
   .replace(/^\(function\(\)\{try\{LISTINGS\.forEach.*XMLHttpRequest.*$/m, '')
-  .replace('window.propertyRoutes = new Map();', 'window.propertyRoutes = new Map();\nconst rootCopies = '+JSON.stringify(copies)+';')
-  .replace('Object.assign(l,propertyRecords[i]);', [
-    'Object.assign(l,propertyRecords[i]);',
-    '  if (rootCopies[l.image]) l.image = rootCopies[l.image];',
-    '  if (rootCopies[l.flyer]) l.flyer = rootCopies[l.flyer];',
-    '  if (l.gallery) l.gallery = l.gallery.map(p => rootCopies[p] || p);\n '
-  ].join('\n'))
   .replace('function ListingModal({ listing, onClose, go }) {', 'function ListingModal({ listing, onClose, go }) {\n  const firstVisit = React.useRef(Boolean(listing));\n  React.useEffect(() => { if (!listing) firstVisit.current = false; }, [listing]);')
   .replace("animation: 'pageIn 0.3s var(--ease-out) both'", "animation: firstVisit.current ? 'none' : 'pageIn 0.3s var(--ease-out) both'");
 // Compile once per upload rather than on every new tab. If the pinned
