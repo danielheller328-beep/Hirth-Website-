@@ -536,6 +536,7 @@ function PropertyCard({
   const cardPhoto = [image, ...(gallery || [])].find(src => src && !failedPhotos.includes(src));
   const media = cardPhoto ? /*#__PURE__*/React.createElement("img", {
     src: cardPhoto,
+    loading: "lazy", decoding: "async",
     onError: () => setFailedPhotos(previous => previous.concat(cardPhoto)),
     alt: title,
     style: {

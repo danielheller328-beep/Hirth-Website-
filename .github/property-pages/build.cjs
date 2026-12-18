@@ -106,6 +106,8 @@ for (const l of listings) {
     }
   }
 }
+const photos = require('./photos.cjs')(listings, copies);
+const gallery = read(__dirname + '/gallery.jsx').trimEnd();
 replace(/\/\/ BEGIN property mapping[\s\S]*?\/\/ END property mapping/, [
   '// BEGIN property mapping',
   'window.propertyRoutes = new Map();',
@@ -119,8 +121,22 @@ replace(/\/\/ BEGIN property mapping[\s\S]*?\/\/ END property mapping/, [
   '  if (l.gallery) l.gallery = l.gallery.map(p => rootCopies[p] || p);',
   '  window.propertyRoutes.set(l.path, l);',
   '});',
+  'const photoSizes = ' + JSON.stringify(photos).replaceAll('<','\\u003c') + ';',
+  'function largePhoto(p) { return photoSizes[p]?.large || p; }',
+  'function thumbPhoto(p) { return photoSizes[p]?.thumb || p; }',
+  gallery,
   '// END property mapping'
 ].join('\n'));
+// Apply to both the editable homepage and the compiled direct links.
+html = html
+  .replace(/^\(function\(\)\{try\{LISTINGS\.forEach.*XMLHttpRequest.*$/m, '')
+  .replace(/const items = LISTINGS\.filter\((.+)\);/, 'const items = React.useMemo(() => LISTINGS.filter($1), [status]);')
+  .replaceAll('image={l.image && window.__ASSET ? window.__ASSET(l.image) : l.image}', 'image={largePhoto(l.image && window.__ASSET ? window.__ASSET(l.image) : l.image)}')
+  .replace(/<img src=\{shots\[Math.min\(shot,[^\n]+?\/>/, '<ListingPhoto key={listing.path} src={largePhoto(shots[Math.min(shot, shots.length - 1)])} shots={shots} title={listing.title} />')
+  .replace('src={src} alt="" loading="lazy" decoding="async"', 'src={thumbPhoto(src)} alt="" loading="lazy" decoding="async"')
+  .replace("animation: 'pageIn 0.3s var(--ease-out) both'", "overscrollBehavior: 'contain'")
+  .replace('  const [shot, setShot] = React.useState(0);\n  React.useEffect(() => { setShot(0); }, [listing && listing.title]);', '  const [shot, setShot] = React.useState(0);')
+  .replace('<ListingModal listing={selected}', '<ListingModal key={selected?.path || "closed"} listing={selected}');
 // Keep normal browser actions (copy, modifier click and open in new tab).
 html = html.replace(/href="#" onClick=\{\(e\) => \{ e.preventDefault\(\); go\(([^)]+)\); \}\}/g,
     'href={window.sitePages[$1].path} onClick={e => go($1, e)}')
@@ -137,6 +153,7 @@ const cardMedia = `  const [failedPhotos, setFailedPhotos] = React.useState([]);
 const ds = read('ds-bundle.js')
   .replace('function PropertyCard({\n  image,\n  title,', 'function PropertyCard({\n  image,\n  gallery,\n  title,')
   .replace('  const media = image ? /*#__PURE__*/React.createElement("img", {\n    src: image,', cardMedia)
+  .replace('    src: cardPhoto,\n    onError:', '    src: cardPhoto,\n    loading: "lazy", decoding: "async",\n    onError:')
   .replace('if (onOpen) {', 'if (onOpen && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) {')
   .replaceAll('const go = page => e => {\n    e.preventDefault();', 'const go = page => e => {\n    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n    e.preventDefault();')
   .replace(/href: "#",\n    onClick: go\(([^)]+)\)/g, 'href: window.sitePages?.[$1]?.path || "#",\n    onClick: go($1)');
@@ -152,10 +169,7 @@ function shared(name, source) {
   return '/properties/' + name + '?v=' + hash;
 }
 const blocks = [...html.matchAll(/<script type="text\/babel">([\s\S]*?)<\/script>/g)];
-const source = blocks.map(b => b[1]).join('\n;\n')
-  .replace(/^\(function\(\)\{try\{LISTINGS\.forEach.*XMLHttpRequest.*$/m, '')
-  .replace('function ListingModal({ listing, onClose, go }) {', 'function ListingModal({ listing, onClose, go }) {\n  const firstVisit = React.useRef(Boolean(listing));\n  React.useEffect(() => { if (!listing) firstVisit.current = false; }, [listing]);')
-  .replace("animation: 'pageIn 0.3s var(--ease-out) both'", "animation: firstVisit.current ? 'none' : 'pageIn 0.3s var(--ease-out) both'");
+const source = blocks.map(b => b[1]).join('\n;\n');
 // Compile once per upload rather than on every new tab. If the pinned
 // compiler is unavailable, preserve the previous browser-based path.
 const compiler = process.env.HIRTH_COMPILER;
@@ -190,7 +204,8 @@ records.forEach(({path:url,seo:{title,tags}},i) => {
   const l = listings[i];
   const tagsHTML = Object.entries(tags).map(([key,value]) =>
     '<meta data-property ' + (key.startsWith('og:')?'property':'name') + '="' + key + '" content="' + escape(value) + '">').join('\n');
-  const photo = tags['og:image'];
+  const cover = copies[l.image] || l.image;
+  const photo = photos[cover]?.large || tags['og:image'];
   const preload = photo ? '<link rel="preload" as="image" fetchpriority="high" href="' + escape(photo) + '">' : '';
   const preview = '<div data-first-photo style="max-width:1180px;margin:auto;background:var(--surface-inverse)">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;padding:20px 32px;background:var(--navy-950)">' +
@@ -199,8 +214,8 @@ records.forEach(({path:url,seo:{title,tags}},i) => {
     '<div style="width:100%;aspect-ratio:16/9;background:var(--navy-900)">' +
     (photo ? '<img fetchpriority="high" src="' + escape(photo) + '" alt="' + escape(l.title) + '" style="display:block;width:100%;height:100%;object-fit:contain">' : '') +
     '</div>' +
-    (l.gallery?.length ? '<div style="display:flex;gap:10px;padding:14px 44px 0;flex-wrap:wrap">' +
-      [l.image,...l.gallery].map((src,k) => '<img loading="lazy" decoding="async" alt="" src="' + escape(copies[src] || src) + '" style="box-sizing:border-box;width:104px;height:68px;object-fit:cover;border:' + (k ? '1px solid var(--border-inverse);opacity:.62' : '2px solid var(--gold-500)') + '">').join('') + '</div>' : '') +
+    (photo && l.gallery?.length ? '<div style="display:flex;gap:10px;padding:14px 44px 0;flex-wrap:wrap">' +
+      [l.image,...l.gallery].map((src,k) => '<img loading="lazy" decoding="async" alt="" src="' + escape(photos[copies[src] || src]?.thumb || copies[src] || src) + '" style="box-sizing:border-box;width:104px;height:68px;object-fit:cover;border:' + (k ? '1px solid var(--border-inverse);opacity:.62' : '2px solid var(--gold-500)') + '">').join('') + '</div>' : '') +
     '</div>';
   const fallback = '<main style="padding:2rem;color:white;background:#0b141a"><h1>' + escape(l.title) +
     '</h1><p>' + escape(tags.description) + '</p>' +
