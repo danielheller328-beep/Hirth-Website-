@@ -205,7 +205,8 @@ for (const {path:url,seo} of Object.values(pages)) {
   const preload = cover && !cover.startsWith('data:') ? '<link rel="preload" as="image" href="'+escape(cover)+'">' : '';
   const page = shell.replace('<base href="/">',()=>'<base href="/">'+preload).replace('<title>The Hirth Group</title>', '<title>'+escape(seo.title)+'</title>\n'+meta)
     .replace('rel="canonical" href="' + origin + '/"', 'rel="canonical" href="' + origin + url + '"');
-  write('.' + url + 'index.html', page);
+  const firstPaint = require('./first-paint.cjs').section(url,seo,records,listings);
+  write('.' + url + 'index.html', page.replace('<div id="root"></div>',()=>'<div id="root">'+firstPaint+'</div>'));
   paths.push(url);
 }
 records.forEach(({path:url,seo:{title,tags}},i) => {

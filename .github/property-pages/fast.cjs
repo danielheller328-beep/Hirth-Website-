@@ -87,16 +87,19 @@ exports.render = function({html, shell, jsx, manifest, style, css, closed, share
   const inert = tag=>'<template data-export>'+tag+'</template>';
   html=start(html.replace(external,inert).replace('<style>'+css+'</style>',inert)
     .replace('<script>'+closed+'</script>',inert));
-  // Paint the existing intro before JS arrives, including on a slow first visit.
-  const preview = '<!-- fast-preview --><div aria-hidden="true" style="height:100svh;display:grid;place-content:center;justify-items:center;gap:28px;background:radial-gradient(120% 120% at 50% 30%, #0d1822 0%, #04080c 70%)">'+
-    '<img fetchpriority="high" src="/assets/logo-hirth-white.png" alt="" style="height:210px;width:auto;max-width:95vw;object-fit:contain">'+
-    '<div style="height:2px;width:56px;background:var(--gold)"></div>'+
-    '<p style="margin:0;text-align:center;font:var(--weight-medium) 13px var(--font-sans);letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--text-inverse-secondary)">Commercial Real Estate · Los Angeles, California</p>'+
-    '</div><!-- end-fast-preview -->';
-  html=html.replace('<div id="root"></div>',()=>'<div id="root">'+preview+'</div>');
-  const intro = '<!-- fast-preview --><link rel="preload" as="image" href="/assets/maps/earth-mercator-blue.jpg">'+
-    '<link rel="preload" as="image" href="/assets/maps/la-hero-dark.jpg"><!-- end-fast-preview -->';
-  html=html.replace('</head>',intro+'</head>');
+  // Do not replay an intro over a usable page. Keep the static and interactive
+  // hero the same height, and allow wrapping instead of clipping buttons.
+  const headHome = '<!-- fast-preview --><link rel="preload" as="image" href="/assets/maps/la-hero-dark.jpg">'+
+    '<style>.dive-wrap:not(.dive-on) .dive-sticky{min-height:100vh;min-height:100svh;padding-block:22px 38px}'+
+    '.dive-wrap:not(.dive-on) .dive-final{position:relative!important;width:100%}'+
+    '@media(max-width:680px){.dive-final .container{padding-top:82px!important}.dive-final .container>img{height:84px!important;margin-bottom:18px!important}'+
+    '.dive-final .container>p:not(:first-of-type),.dive-final .container>p.fx{margin:18px 0 24px!important}'+
+    '.dive-final .container a{padding:14px 18px!important;font-size:12px!important}}</style>'+
+    '<script>window.__introPlayed=true;</script><!-- end-fast-preview -->';
+  const home = require('./first-paint.cjs').home(html);
+  if (!home.includes('href="/for-sale/"') || !home.includes('<h1')) throw Error('No homepage navigation');
+  html=html.replace('<div id="root"></div>',()=>'<div id="root"><!-- fast-preview -->'+home+'<!-- end-fast-preview --></div>')
+    .replace('</head>',()=>headHome+'</head>');
   for (const page of [html,shell]) {
     const active=page.replace(/<template data-export>[\s\S]*?<\/template>/g,'');
     if (/src="(?:https:\/\/unpkg|_assets-)/.test(active) || active.split('src="'+jsx+'"').length!==2)
