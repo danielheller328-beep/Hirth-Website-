@@ -19,6 +19,22 @@ exports.prepare=(design,js,shared)=>{
     .replace('src:m.photo,alt:m.name','src:cardSrc(m.photo),alt:m.name')
     .replace("src:window.__ASSET?window.__ASSET('team-daniel-alex.jpg'):'team-daniel-alex.jpg'",  'src:cardSrc("team-daniel-alex.jpg")');
   const render=renderer(core,js);
+  // Fetch photos a few screens before they are needed, in both directions.
+  const ahead=`
+  (()=>{
+    let timer=0;
+    const load=()=>{
+      timer=0;
+      const reach=innerHeight*4;
+      document.querySelectorAll('img[loading="lazy"]').forEach(img=>{
+        const box=img.getBoundingClientRect();
+        if(box.bottom>-reach && box.top<innerHeight+reach) img.loading='eager';
+      });
+    };
+    const queue=()=>{if(!timer) timer=setTimeout(load,150)};
+    addEventListener('scroll',queue,{passive:true});
+    if(document.readyState==='complete') queue(); else addEventListener('load',queue,{once:true});
+  })();`;
   const start=js.slice(0,js.lastIndexOf(marker)).replace('function App(){',`function App(){
     React.useEffect(()=>{
       document.documentElement.setAttribute('data-ready','');
@@ -32,7 +48,7 @@ exports.prepare=(design,js,shared)=>{
     if(node.dataset.page===location.pathname && !new URLSearchParams(location.search).has('go')){
       ReactDOM.hydrateRoot(node,app);
     } else ReactDOM.createRoot(node).render(app);
-  }`;
+  }`+ahead;
   const bundle=shared('browse.js',[runtime.slice(0,split),core,read('properties/closed.js'),start].join('\n;\n'));
   return {render,icons,bundle,cards};
 };
@@ -55,8 +71,23 @@ html.anim-ok :is(.reveal3d,.reveal-up,.reveal-left,.reveal-right,.reveal-clip,.r
 }
 html.anim-ok :is(.reveal3d,.reveal-up,.reveal-left,.reveal-right,.reveal-clip):not([data-in]),html.anim-ok .reveal-lines:not([data-in])>*{transform:none}
 .sold-cell{content-visibility:visible;aspect-ratio:4/3}
+/* The ambient glows used masks, blurs and blend modes across the whole screen.
+   Those force the browser to keep and redraw several huge layers, which showed
+   up as blank areas when scrolling back up. Plain gradients look the same. */
+.world-bg{-webkit-mask-image:none;mask-image:none}
+.world-aurora,.orb{mix-blend-mode:normal}
+.orb{filter:none}
+.orb1{width:760px;height:760px;top:-260px;right:-240px;background:radial-gradient(circle,rgba(27,156,216,.15),rgba(27,156,216,.06) 38%,transparent 68%)}
+.orb2{width:680px;height:680px;bottom:-280px;left:-260px;background:radial-gradient(circle,rgba(79,107,124,.14),rgba(79,107,124,.06) 38%,transparent 68%)}
+.orb3{width:640px;height:640px;background:radial-gradient(circle,rgba(205,163,95,.11),rgba(205,163,95,.04) 38%,transparent 68%)}
+/* Swiping up at the top must not turn into an accidental full page reload. */
+html{overscroll-behavior-y:none}
 @media(pointer:coarse){
-  .world-zoom,.world-pan,.world-map,.world-aurora,.orb,.par-wrap{will-change:auto!important}
+  /* Phones keep one still backdrop instead of a stack of moving ones. */
+  .world-zoom,.world-pan,.world-map,.par-wrap,.hero-par,[data-cursor-par]{will-change:auto!important}
+  .world-aurora{inset:0}
+  .par-wrap{display:none}
+  .reveal3d,.svc-card{transform:none!important;will-change:auto!important}
 
   .tilt3d{transform:none!important}
   .nav-mobile{max-height:calc(100svh - 90px);overflow:auto}

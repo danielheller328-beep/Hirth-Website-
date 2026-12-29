@@ -41,5 +41,8 @@ exports.page = ({html,shell,layout,headHome,home}) => {
     .replace('var s=t.getAttribute("src")||"";', 'var s=t.getAttribute("src")||"";if(s.endsWith("/logo-hirth-white.png")&&window.homeMark&&s!==window.homeMark){t.src=window.homeMark;return;}')
     .replace('</body>',()=>'<script>window.homeMark="'+logo+'";</script></body>')
     .replace('</head>',()=>headHome+'</head>')
-    .replace('<body>',()=>'<body>'+require('./globe.cjs')(compact,logo));
+    .replace('<body>',()=>'<body>'+require('./globe.cjs')(compact,logo))
+    // Download the app during the opening, but let globe.cjs decide when it runs.
+    .replace(/<script defer( fetchpriority="low")? src="(\/properties\/(?:browse|icons)\.js[^"]+)"><\/script>/g,
+      (_,low='',src)=>'<link rel="preload" as="script"'+low+' href="'+src+'"><script type="text/plain" data-after-intro src="'+src+'"></script>');
 };
