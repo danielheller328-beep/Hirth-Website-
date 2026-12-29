@@ -9,8 +9,7 @@ const write = (file, value) => {
   fs.writeFileSync(file, value);
 };
 const origin = 'https://hirthgroup.com';
-const fast = require('./fast.cjs');
-let {html,embedded} = fast.prepare(require('./opening.cjs').restore(read('index.html')));
+let html = read('index.html');
 const escape = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const data = {};
@@ -107,9 +106,7 @@ for (const l of listings) {
     }
   }
 }
-const media = p => typeof p==='string' ? embedded[path.basename(p)] || p : p;
-const optimizedListings = listings.map(l=>({image:media(l.image),gallery:(l.gallery || []).map(media)}));
-const photos = require('./photos.cjs')(optimizedListings, copies);
+const photos = require('./photos.cjs')(listings, copies);
 const gallery = read(__dirname + '/gallery.jsx').trimEnd();
 replace(/\/\/ BEGIN property mapping[\s\S]*?\/\/ END property mapping/, [
   '// BEGIN property mapping',
@@ -172,8 +169,9 @@ function shared(name, source) {
   return '/properties/' + name + '?v=' + hash;
 }
 const blocks = [...html.matchAll(/<script type="text\/babel">([\s\S]*?)<\/script>/g)];
-const source = fast.compile(blocks.map(b => b[1]).join('\n;\n'),embedded);
-// Only ship code built by the pinned compiler.
+const source = blocks.map(b => b[1]).join('\n;\n');
+// Compile once per upload rather than on every new tab. If the pinned
+// compiler is unavailable, preserve the previous browser-based path.
 const compiler = process.env.HIRTH_COMPILER;
 let js;
 if (compiler && fs.existsSync(compiler) && crypto.createHash('sha384').update(fs.readFileSync(compiler)).digest('base64') === 'm08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y') {
@@ -193,31 +191,21 @@ let shell = html
   .replace('<script>' + closed + '</script>', '<script defer src="'+manifest+'"></script>\n<script type="text/babel" src="'+jsx+'"></script>');
 if (js) shell = shell.replace(/<script defer src="https:\/\/unpkg.com\/@babel\/standalone[^>]+><\/script>/, '')
   .replace('<script type="text/babel" src="'+jsx+'"', '<script defer src="'+jsx+'"');
-if (!js) throw Error('Verified compiler required: refusing to publish a slower runtime');
-const browse=require('./browse.cjs');
-const browseApp=browse.prepare(ds,js,shared);
-let sectionShell;
-({html,shell,sectionShell}=fast.render({html,shell,jsx,manifest,style,css,closed,shared,browseApp}));
 const paths = ['/'];
 for (const {path:url,seo} of Object.values(pages)) {
   if (url === '/') continue;
   const meta = Object.entries(seo.tags).map(([key,value]) => '<meta data-property property="'+key+'" content="'+escape(value)+'">').join('\n');
-  const first = optimizedListings.find((l,i)=>url==='/'+listings[i].status+'/');
-  const file = first && (copies[first.image] || first.image);
-  const full = photos[file]?.large || file;
-  const cover = browseApp.cards[full] || full;
-  const preload = cover && !cover.startsWith('data:') ? '<link rel="preload" as="image" href="'+escape(cover)+'">' : '';
-  const page = sectionShell.replace('<base href="/">',()=>'<base href="/">'+preload).replace('<title>The Hirth Group</title>', '<title>'+escape(seo.title)+'</title>\n'+meta)
+  const page = shell.replace('<title>The Hirth Group</title>', '<title>'+escape(seo.title)+'</title>\n'+meta)
     .replace('rel="canonical" href="' + origin + '/"', 'rel="canonical" href="' + origin + url + '"');
-  write('.' + url + 'index.html',browse.mount(page,url,browseApp.render));
+  write('.' + url + 'index.html', page);
   paths.push(url);
 }
 records.forEach(({path:url,seo:{title,tags}},i) => {
   const l = listings[i];
   const tagsHTML = Object.entries(tags).map(([key,value]) =>
     '<meta data-property ' + (key.startsWith('og:')?'property':'name') + '="' + key + '" content="' + escape(value) + '">').join('\n');
-  const cover = media(copies[l.image] || l.image);
-  const photo = photos[cover]?.large || (cover?.startsWith('properties/photos/') ? cover : tags['og:image']);
+  const cover = copies[l.image] || l.image;
+  const photo = photos[cover]?.large || tags['og:image'];
   const preload = photo ? '<link rel="preload" as="image" fetchpriority="high" href="' + escape(photo) + '">' : '';
   const preview = '<div data-first-photo style="max-width:1180px;margin:auto;background:var(--surface-inverse)">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;padding:20px 32px;background:var(--navy-950)">' +
@@ -227,7 +215,7 @@ records.forEach(({path:url,seo:{title,tags}},i) => {
     (photo ? '<img fetchpriority="high" src="' + escape(photo) + '" alt="' + escape(l.title) + '" style="display:block;width:100%;height:100%;object-fit:contain">' : '') +
     '</div>' +
     (photo && l.gallery?.length ? '<div style="display:flex;gap:10px;padding:14px 44px 0;flex-wrap:wrap">' +
-      [l.image,...l.gallery].map((src,k) => '<img loading="lazy" decoding="async" alt="" src="' + escape(photos[media(copies[src] || src)]?.thumb || media(copies[src] || src)) + '" style="box-sizing:border-box;width:104px;height:68px;object-fit:cover;border:' + (k ? '1px solid var(--border-inverse);opacity:.62' : '2px solid var(--gold-500)') + '">').join('') + '</div>' : '') +
+      [l.image,...l.gallery].map((src,k) => '<img loading="lazy" decoding="async" alt="" src="' + escape(photos[copies[src] || src]?.thumb || copies[src] || src) + '" style="box-sizing:border-box;width:104px;height:68px;object-fit:cover;border:' + (k ? '1px solid var(--border-inverse);opacity:.62' : '2px solid var(--gold-500)') + '">').join('') + '</div>' : '') +
     '</div>';
   const fallback = '<main style="padding:2rem;color:white;background:#0b141a"><h1>' + escape(l.title) +
     '</h1><p>' + escape(tags.description) + '</p>' +
