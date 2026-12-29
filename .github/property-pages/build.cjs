@@ -10,7 +10,7 @@ const write = (file, value) => {
 };
 const origin = 'https://hirthgroup.com';
 const fast = require('./fast.cjs');
-let {html,embedded} = fast.prepare(read('index.html'));
+let {html,embedded} = fast.prepare(require('./opening.cjs').restore(read('index.html')));
 const escape = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const data = {};
@@ -194,7 +194,18 @@ let shell = html
 if (js) shell = shell.replace(/<script defer src="https:\/\/unpkg.com\/@babel\/standalone[^>]+><\/script>/, '')
   .replace('<script type="text/babel" src="'+jsx+'"', '<script defer src="'+jsx+'"');
 if (!js) throw Error('Verified compiler required: refusing to publish a slower runtime');
-({html,shell}=fast.render({html,shell,jsx,manifest,style,css,closed,shared}));
+const featured = (data.FEATURED || []).flatMap(l => {
+  const i = listings.indexOf(l);
+  if (i<0) return [];
+  const file = copies[optimizedListings[i].image] || optimizedListings[i].image;
+  const src = photos[file]?.large || file;
+  return ['<a href="'+records[i].path+'">'+
+    (src ? '<img loading="lazy" decoding="async" fetchpriority="low" src="'+escape(src)+'" alt="'+escape(l.title)+'">' : '')+
+    '<div style="padding:20px 24px 24px"><h3 style="font-size:20px">'+escape(l.title)+'</h3>'+
+    '<p style="font-size:11.5px;text-transform:uppercase;letter-spacing:.14em;margin-top:8px;color:var(--text-muted)">'+escape(l.meta || '')+'</p>'+
+    '<p style="color:var(--gold-200);font-weight:600;margin-top:16px">'+escape(l.price || '')+'</p></div></a>'];
+});
+({html,shell}=fast.render({html,shell,jsx,manifest,style,css,closed,shared,featured}));
 const paths = ['/'];
 for (const {path:url,seo} of Object.values(pages)) {
   if (url === '/') continue;

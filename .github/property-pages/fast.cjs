@@ -67,7 +67,7 @@ exports.compile = function(source,embedded) {
   return 'Object.assign(window.__ASSET_MAP,' + JSON.stringify(embedded).replaceAll('<','\\u003c') + ');\n' + source;
 };
 
-exports.render = function({html, shell, jsx, manifest, style, css, closed, shared}) {
+exports.render = function({html, shell, jsx, manifest, style, css, closed, shared, featured}) {
   const tokens = read('styles.css').replace(/@import '\.\/(tokens\/[\w-]+\.css)';/g,
     (_,file)=>read(file).replaceAll('../assets/','/assets/'));
   const layout = shared('layout.css',tokens+'\n'+read('properties/vendor/leaflet.css')+'\n'+read('properties/site.css').replace('animation: pageIn 0.7s var(--ease-out) both;', 'animation: none;'));
@@ -79,17 +79,13 @@ exports.render = function({html, shell, jsx, manifest, style, css, closed, share
     '\n<link rel="preload" href="/assets/logo-hirth-white.png" as="image">\n'+
     '<link rel="preload" href="/assets/fonts/marcellus-400.woff2" as="font" type="font/woff2" crossorigin>\n'+
     '<link rel="preload" href="/assets/fonts/archivo-variable.woff2" as="font" type="font/woff2" crossorigin><!-- end-fast-head -->';
-  // Keep the original export scripts inert on the homepage for the next upload.
   const external = /<script (?:defer )?src="(?:https:\/\/unpkg\.com\/[^"]+|_assets-\d+\.js|ds-bundle\.js)"[^>]*><\/script>|<link rel="stylesheet" href="(?:styles\.css|https:\/\/unpkg\.com\/leaflet[^"]*)"[^>]*>/g;
   const start = page=>page.replace('<base href="/">',()=>'<base href="/">'+head);
   shell = start(shell.replace(external,'').replace('<link rel="stylesheet" href="'+style+'">','')
     .replace('<script defer src="'+manifest+'"></script>','').replace('<script defer src="'+jsx+'"></script>',''));
-  const inert = tag=>'<template data-export>'+tag+'</template>';
-  html=start(html.replace(external,inert).replace('<style>'+css+'</style>',inert)
-    .replace('<script>'+closed+'</script>',inert));
   // Do not replay an intro over a usable page. Keep the static and interactive
   // hero the same height, and allow wrapping instead of clipping buttons.
-  const headHome = '<!-- fast-preview --><link rel="preload" as="image" href="/assets/maps/la-hero-dark.jpg">'+
+  const headHome = '<!-- fast-preview -->'+
     '<style>.dive-wrap:not(.dive-on) .dive-sticky{min-height:100vh;min-height:100svh;padding-block:22px 38px}'+
     '.dive-wrap:not(.dive-on) .dive-final{position:relative!important;width:100%}'+
     '@media(max-width:680px){.dive-final .container{padding-top:82px!important}.dive-final .container>img{height:84px!important;margin-bottom:18px!important}'+
@@ -98,8 +94,7 @@ exports.render = function({html, shell, jsx, manifest, style, css, closed, share
     '<script>window.__introPlayed=true;</script><!-- end-fast-preview -->';
   const home = require('./first-paint.cjs').home(html);
   if (!home.includes('href="/for-sale/"') || !home.includes('<h1')) throw Error('No homepage navigation');
-  html=html.replace('<div id="root"></div>',()=>'<div id="root"><!-- fast-preview -->'+home+'<!-- end-fast-preview --></div>')
-    .replace('</head>',()=>headHome+'</head>');
+  html = require('./opening.cjs').page({html,shell,layout,headHome,home,featured});
   for (const page of [html,shell]) {
     const active=page.replace(/<template data-export>[\s\S]*?<\/template>/g,'');
     if (/src="(?:https:\/\/unpkg|_assets-)/.test(active) || active.split('src="'+jsx+'"').length!==2)
