@@ -67,7 +67,7 @@ exports.compile = function(source,embedded) {
   return 'Object.assign(window.__ASSET_MAP,' + JSON.stringify(embedded).replaceAll('<','\\u003c') + ');\n' + source;
 };
 
-exports.render = function({html, shell, jsx, manifest, style, css, closed, shared, featured}) {
+exports.render = function({html, shell, jsx, manifest, style, css, closed, shared, browseApp}) {
   const tokens = read('styles.css').replace(/@import '\.\/(tokens\/[\w-]+\.css)';/g,
     (_,file)=>read(file).replaceAll('../assets/','/assets/'));
   const layout = shared('layout.css',tokens+'\n'+read('properties/vendor/leaflet.css')+'\n'+read('properties/site.css').replace('animation: pageIn 0.7s var(--ease-out) both;', 'animation: none;'));
@@ -92,13 +92,16 @@ exports.render = function({html, shell, jsx, manifest, style, css, closed, share
     '.dive-final .container>p:not(:first-of-type),.dive-final .container>p.fx{margin:18px 0 24px!important}'+
     '.dive-final .container a{padding:14px 18px!important;font-size:12px!important}}</style>'+
     '<script>window.__introPlayed=true;</script><!-- end-fast-preview -->';
-  const home = require('./first-paint.cjs').home(html);
+  const home = browseApp.render('/');
   if (!home.includes('href="/for-sale/"') || !home.includes('<h1')) throw Error('No homepage navigation');
-  html = require('./opening.cjs').page({html,shell,layout,headHome,home,featured});
+  const browse=require('./browse.cjs');
+  const sectionShell=browse.shell(shell,browseApp);
+  html = require('./opening.cjs').page({html,shell:sectionShell,layout,headHome,home});
+  html = browse.mount(html,'/',()=>home);
   for (const page of [html,shell]) {
     const active=page.replace(/<template data-export>[\s\S]*?<\/template>/g,'');
-    if (/src="(?:https:\/\/unpkg|_assets-)/.test(active) || active.split('src="'+jsx+'"').length!==2)
+    if (/src="(?:https:\/\/unpkg|_assets-)/.test(active) || active.split('src="'+(page===html?browseApp.bundle:jsx)+'"').length!==2)
       throw Error('Check startup scripts before publishing');
   }
-  return {html,shell};
+  return {html,shell,sectionShell};
 };

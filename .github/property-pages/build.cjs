@@ -194,30 +194,22 @@ let shell = html
 if (js) shell = shell.replace(/<script defer src="https:\/\/unpkg.com\/@babel\/standalone[^>]+><\/script>/, '')
   .replace('<script type="text/babel" src="'+jsx+'"', '<script defer src="'+jsx+'"');
 if (!js) throw Error('Verified compiler required: refusing to publish a slower runtime');
-const featured = (data.FEATURED || []).flatMap(l => {
-  const i = listings.indexOf(l);
-  if (i<0) return [];
-  const file = copies[optimizedListings[i].image] || optimizedListings[i].image;
-  const src = photos[file]?.large || file;
-  return ['<a href="'+records[i].path+'">'+
-    (src ? '<img loading="lazy" decoding="async" fetchpriority="low" src="'+escape(src)+'" alt="'+escape(l.title)+'">' : '')+
-    '<div style="padding:20px 24px 24px"><h3 style="font-size:20px">'+escape(l.title)+'</h3>'+
-    '<p style="font-size:11.5px;text-transform:uppercase;letter-spacing:.14em;margin-top:8px;color:var(--text-muted)">'+escape(l.meta || '')+'</p>'+
-    '<p style="color:var(--gold-200);font-weight:600;margin-top:16px">'+escape(l.price || '')+'</p></div></a>'];
-});
-({html,shell}=fast.render({html,shell,jsx,manifest,style,css,closed,shared,featured}));
+const browse=require('./browse.cjs');
+const browseApp=browse.prepare(ds,js,shared);
+let sectionShell;
+({html,shell,sectionShell}=fast.render({html,shell,jsx,manifest,style,css,closed,shared,browseApp}));
 const paths = ['/'];
 for (const {path:url,seo} of Object.values(pages)) {
   if (url === '/') continue;
   const meta = Object.entries(seo.tags).map(([key,value]) => '<meta data-property property="'+key+'" content="'+escape(value)+'">').join('\n');
   const first = optimizedListings.find((l,i)=>url==='/'+listings[i].status+'/');
   const file = first && (copies[first.image] || first.image);
-  const cover = photos[file]?.large || file;
+  const full = photos[file]?.large || file;
+  const cover = browseApp.cards[full] || full;
   const preload = cover && !cover.startsWith('data:') ? '<link rel="preload" as="image" href="'+escape(cover)+'">' : '';
-  const page = shell.replace('<base href="/">',()=>'<base href="/">'+preload).replace('<title>The Hirth Group</title>', '<title>'+escape(seo.title)+'</title>\n'+meta)
+  const page = sectionShell.replace('<base href="/">',()=>'<base href="/">'+preload).replace('<title>The Hirth Group</title>', '<title>'+escape(seo.title)+'</title>\n'+meta)
     .replace('rel="canonical" href="' + origin + '/"', 'rel="canonical" href="' + origin + url + '"');
-  const firstPaint = require('./first-paint.cjs').section(url,seo,records,listings);
-  write('.' + url + 'index.html', page.replace('<div id="root"></div>',()=>'<div id="root">'+firstPaint+'</div>'));
+  write('.' + url + 'index.html',browse.mount(page,url,browseApp.render));
   paths.push(url);
 }
 records.forEach(({path:url,seo:{title,tags}},i) => {
