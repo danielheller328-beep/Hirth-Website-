@@ -7,7 +7,12 @@ const mark = '<!-- hirth:compiled-home -->';
 exports.restore = html => html.includes(mark) && !html.includes('<script type="text/babel">')
   ? fs.readFileSync(source,'utf8') : html;
 
+// Store the four optimized textures with the builder so uploads work even
+// on runners without ImageMagick. Re-encode only if the source changes.
+const cached = require('./opening-images.json');
 function compact(file,width,quality) {
+  const entry = cached[file];
+  if (entry && entry.width===width && entry.quality===quality && entry.hash===require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex')) return entry.url;
   try {
     const bytes = execFileSync('convert',[file,'-resize',width+'x>', '-strip','-quality',String(quality),'webp:-']);
     return 'data:image/webp;base64,'+bytes.toString('base64');
@@ -46,5 +51,6 @@ exports.page = ({html,shell,layout,headHome,home,featured}) => {
     .replace('var s=t.getAttribute("src")||"";', 'var s=t.getAttribute("src")||"";if(s.endsWith("/logo-hirth-white.png")&&window.homeMark&&s!==window.homeMark){t.src=window.homeMark;return;}')
     .replace('</body>','<script>window.homeMark=document.querySelector("nav img").src;</script></body>')
     .replace('</head>',()=>headHome+'</head>')
+    .replace('<body>',()=>'<body>'+require('./globe.cjs')(compact,logo))
     .replace('<div id="root"></div>',()=>'<div id="root">'+first+below+'</div>');
 };
